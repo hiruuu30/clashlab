@@ -1372,23 +1372,21 @@ body:not(.match-view) .team-list{grid-row:4}
 .stb-apply .ct-apply{grid-column:1/-1}
 @media(max-width:350px){.ct-target-preview{flex-wrap:wrap}.ct-target-preview>div{justify-content:flex-start}.ct-target-mon,.ct-target-mon img{width:25px;height:25px}}
 
-/* Compact, non-modal release note and one-tap ClashDex search reset. */
-.release-note{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 12px;padding:12px 14px;border:1px solid #607bb0;border-left:3px solid #94b7ff;border-radius:8px;background:#192641;color:#eef3ff}
-.release-note[hidden],.cx-search-field button[hidden]{display:none}
-.release-copy{min-width:0}
-.release-note h2{margin:2px 0 4px;font-size:clamp(17px,3vw,22px);line-height:1.15}
+/* First-visit release overlay and one-tap ClashDex search reset. */
+#release-note{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(500px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 28px);padding:clamp(18px,4.5vw,30px);overflow:auto;border:1px solid #839cca;border-top:3px solid #a5c2ff;border-radius:14px;background:#192641;color:#eef3ff;box-shadow:0 24px 80px #040918cc}
+#release-note::backdrop{background:rgb(7 12 26 / 62%);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.release-note h2{margin:10px 0 10px;font-size:clamp(16px,4vw,22px);line-height:1.45}
 .release-note p{margin:0;color:#d5dff5;line-height:1.35}
-.release-tag{color:#b8d0ff;font-size:12px;font-weight:800;letter-spacing:.09em}
-.release-actions{display:flex;flex-wrap:wrap;gap:7px;flex:none}
-.release-actions button{min-height:42px}
+.release-tag{display:inline-block;padding:4px 8px;border:1px solid #7893c7;border-radius:4px;color:#c9dcff;font-size:13px;font-weight:700;letter-spacing:.09em}
+.release-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.release-actions button{min-height:44px}
 .cx-search-field{display:flex;align-items:stretch;min-width:0;position:relative}
 .cx-search-field input{min-width:0;padding-right:43px}
 .cx-search-field input::-webkit-search-cancel-button{display:none}
 .cx-search-field [data-clear-search]{position:absolute;inset:1px 1px 1px auto;width:40px;min-height:0!important;padding:0;line-height:1;font-size:24px}
 .cx-search-field [data-clear-search]:focus-visible{outline-offset:-3px}
 @media(max-width:600px){
- .release-note{align-items:flex-start;flex-direction:column;gap:9px;padding:10px 12px}
- .release-actions button{min-height:44px}
+ .release-actions button{flex:1}
  .cx-search-field input,.cx-search .cx-filter-trigger{min-height:44px!important}
 }
 .cx-hero h3{min-block-size:1.5em}

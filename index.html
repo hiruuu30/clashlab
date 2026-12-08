@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Build teams and test real-time PvP matchups with the PokeClash League battle engine.">
 <link rel="icon" href="./mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=20261208-dex1">
+<link rel="stylesheet" href="./style.css?v=20261208-dex2">
 <link rel="stylesheet" href="./support.css?v=20261208">
 <script defer src="https://pokeclashleague.xyz/ui.js"></script>
 <title>ClashLab · PokeClash League Battle Simulator</title>
@@ -20,17 +20,17 @@
     <div><h1>Battle simulator</h1><p>Build your six, test matchups, and see what changes the fight.</p></div>
     <div class="engine-status" id="engine-status" role="status"><span></span> Loading battle engine</div>
   </div>
-  <aside id="release-note" class="release-note" aria-labelledby="release-title" hidden>
+  <dialog id="release-note" class="release-note" aria-labelledby="release-title" aria-describedby="release-description">
     <div class="release-copy">
       <span class="release-tag">WHAT’S NEW</span>
       <h2 id="release-title">Battle engine updated</h2>
-      <p>Black Kyurem and White Kyurem are now in ClashDex. Search by name, Dex number, ability, or TM.</p>
+      <p id="release-description">Black Kyurem and White Kyurem are now in ClashDex. Search by name, Dex number, ability, or TM.</p>
     </div>
     <div class="release-actions">
       <button type="button" class="primary" id="release-open-dex" disabled>Find Kyurem</button>
-      <button type="button" class="quiet" id="release-dismiss" aria-label="Dismiss update notice">Got it</button>
+      <button type="button" class="quiet" id="release-dismiss" aria-label="Dismiss update notice" autofocus>Got it</button>
     </div>
-  </aside>
+  </dialog>
   <div id="load-error" class="notice" hidden><span id="load-message"></span> <button id="retry" class="secondary">Retry</button></div>
   <div id="workspace" inert>
     <section class="setup" aria-label="Match settings">
@@ -120,6 +120,6 @@
   <p class="coffee-note">Send SOL on Solana only. Verify the recipient before confirming in your wallet. No wallet connection is required by ClashLab.</p>
 </dialog>
 <script defer src="./support.js?v=20261208"></script>
-<script type="module" src="./app.js?v=20261208-dex1"></script>
+<script type="module" src="./app.js?v=20261208-dex2"></script>
 </body>
 </html>

@@ -575,20 +575,25 @@ const clashDex=mountDex({
  }
 });
 $('dex-open').onclick=()=>clashDex.open();
-const releaseKey='clashlab-release-20261208-dex1';
+const releaseKey='clashlab-release-20261208-dex2';
 const releaseNote=$('release-note');
 let releaseSeen=false;
 try{releaseSeen=localStorage.getItem(releaseKey)==='1';}catch{}
-releaseNote.hidden=releaseSeen;
-function dismissRelease(){
- releaseNote.hidden=true;
+releaseNote.addEventListener('close',()=>{
  try{localStorage.setItem(releaseKey,'1');}catch{}
-}
-$('release-dismiss').onclick=()=>{
- dismissRelease();
- if(!$('workspace').inert)$('dex-open').focus({preventScroll:true});
+ if(releaseNote.returnValue!=='dex'){
+  const target=$('workspace').inert?document.querySelector('.brand'):$('dex-open');
+  target?.focus({preventScroll:true});
+ }
+});
+$('release-dismiss').onclick=()=>releaseNote.close('dismiss');
+$('release-open-dex').onclick=()=>{
+ if(!catalog)return;
+ releaseNote.close('dex');
+ $('dex-open').focus({preventScroll:true});
+ clashDex.open('Kyurem');
 };
-$('release-open-dex').onclick=()=>{if(catalog){dismissRelease();$('dex-open').focus({preventScroll:true});clashDex.open('Kyurem');}};
+if(!releaseSeen)releaseNote.showModal();
 $('team-export').onclick=()=>{if(!catalog)return;const url=URL.createObjectURL(new Blob([JSON.stringify(config,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='clashlab-team.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 $('team-import').onclick=()=>{if(!catalog||running||starting||bench)return;const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{try{const data=JSON.parse(await input.files[0].text());if(!Array.isArray(data.teams)||data.teams.length!==2||!data.teams.every(t=>Array.isArray(t)&&t.length<=6&&t.filter(Boolean).every(m=>species[m.id])))throw Error('Invalid team file');localStorage.setItem('clashlab-1',JSON.stringify(data));restore();$('rules').value=config.mode;$('seed').value=config.seed;persist();clearBattle();}catch(e){notify('Import failed: '+e.message);}};input.click();};
 function tmEffect(k,l){
