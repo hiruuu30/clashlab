@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Build teams and test real-time PvP matchups with the PokeClash League battle engine.">
 <link rel="icon" href="./mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=20261208">
+<link rel="stylesheet" href="./support.css?v=20261208">
 <script defer src="https://pokeclashleague.xyz/ui.js"></script>
 <title>ClashLab · PokeClash League Battle Simulator</title>
 </head>
 <body>
 <header class="site-header"><div class="header-inner">
   <a class="brand" href="./"><img src="./mark.svg" alt=""><span>Clash<span>Lab</span></span></a>
-  <a class="official" href="https://pokeclashleague.xyz/wiki.html#arena" target="_blank" rel="noopener">Game rules</a>
+  <nav class="header-actions" aria-label="Site links"><a class="official" href="https://pokeclashleague.xyz/wiki.html#arena" target="_blank" rel="noopener">Game rules</a><button type="button" class="coffee-trigger" id="coffee-open" aria-haspopup="dialog"><span aria-hidden="true">☕</span> Buy me a coffee</button></nav>
 </div></header>
 <main>
   <div class="intro">
@@ -37,7 +38,7 @@
       <aside id="team-a" class="team team-a"></aside>
       <section class="match" aria-label="Battlefield">
         <div class="field">
-          <iframe id="arena-frame" title="Animated PokeClash League battlefield" src="./arena-view.html" tabindex="-1"></iframe>
+          <iframe id="arena-frame" title="Animated PokeClash League battlefield" src="./arena-view.html?v=20261208" tabindex="-1"></iframe>
           <output id="countdown" class="countdown" aria-label="Battle countdown" hidden></output>
           <div id="knockout" class="knockout" hidden aria-hidden="true"></div>
           <section id="battle-result" class="battle-result" aria-labelledby="battle-winner" hidden>
@@ -95,6 +96,19 @@
   </div>
   <footer class="dialog-actions"><button value="remove" formnovalidate id="remove" class="quiet">Remove</button><button value="save" class="primary">Save Pokémon</button></footer>
 </form></dialog>
-<script type="module" src="./app.js"></script>
+<dialog id="coffee-dialog" class="coffee-dialog" aria-labelledby="coffee-title">
+  <div class="coffee-head"><span aria-hidden="true" class="coffee-icon">☕</span><div><h2 id="coffee-title">Buy me a coffee</h2><p>Support independent ClashLab development.</p></div><button type="button" class="icon-btn" id="coffee-close" aria-label="Close donation dialog">×</button></div>
+  <p class="coffee-note">ClashLab stays free. Tips are completely optional and do not unlock any features.</p>
+  <div class="coffee-network"><span>NETWORK</span><strong>Solana · SOL</strong></div>
+  <img class="coffee-qr" src="./support-qr.svg" width="164" height="164" alt="QR code for the displayed Solana wallet">
+  <label class="coffee-address-label" for="coffee-address">Public receiving address</label>
+  <input id="coffee-address" type="text" readonly value="H9DssXuR2BXpGVPC4E7Mm52WKSS2d9J5DNxCJWfdJRws" spellcheck="false" autocomplete="off" aria-label="Solana receiving wallet address">
+  <button class="primary coffee-copy" id="coffee-copy" type="button">Copy SOL address</button>
+  <div class="coffee-amounts" aria-label="Suggested optional donations"><a href="solana:H9DssXuR2BXpGVPC4E7Mm52WKSS2d9J5DNxCJWfdJRws?amount=0.01&amp;label=ClashLab">0.01 SOL</a><a href="solana:H9DssXuR2BXpGVPC4E7Mm52WKSS2d9J5DNxCJWfdJRws?amount=0.05&amp;label=ClashLab">0.05 SOL</a><a href="solana:H9DssXuR2BXpGVPC4E7Mm52WKSS2d9J5DNxCJWfdJRws?amount=0.1&amp;label=ClashLab">0.1 SOL</a></div>
+  <p id="coffee-status" class="coffee-note" role="status" aria-live="polite">Scan with a compatible wallet, copy the address, or choose an amount to open your wallet.</p>
+  <p class="coffee-note">Send SOL on Solana only. Verify the recipient before confirming in your wallet. No wallet connection is required by ClashLab.</p>
+</dialog>
+<script defer src="./support.js?v=20261208"></script>
+<script type="module" src="./app.js?v=20261208"></script>
 </body>
 </html>

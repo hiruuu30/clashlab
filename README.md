@@ -25,3 +25,11 @@ ClashDex also offers visible melee/ranged tabs with contextual counts, sortable 
 ### Native build projection and held-item forms
 
 ClashDex includes the engine's held-item form records (Arceus plates, Genesect Drives, Dialga/Palkia/Giratina Origin Formes), in addition to base species and Megas. Their original six-stat values are inherited from the species where the upstream file only supplies combat overrides. The build preview invokes the native battle engine's makeMon, Mega Evolution, atkOf and defOf methods in a local read-only worker. It resolves item effects and level caps with EconCore, and displays the configured conditions, cooldowns, PvP synergy and critical/dodge probabilities. Sprite timings are fetched only for an explicitly requested species and may be unavailable. The idealized cycle is a lower-bound estimate excluding movement, interruptions, special use and Quick Claw. Applying a build updates its roster slot only; preview tactics, rule selection, current HP and hypothetical team synergy are not applied to the match. No live game/account APIs are used.
+
+## December 8, 2026 engine refresh
+
+Both the animated arena and benchmark worker request the same release-tagged upstream dependencies (including fusion.js, previously omitted). White and Black Kyurem can be selected for local tests; no official roster or purchase is changed. The release tag busts stale browser caches; it does not pin or guarantee the bytes served by the upstream website. The reference upload's engine SHA-256 starts `6069336ef8a3`; it was locally smoke-tested with Metronome and fused Kyurem. The native upstream remains the combat authority.
+
+## Optional support
+
+The header coffee button displays an optional Solana receiving address, a local QR code, copy action and compatible wallet payment links. It does not collect keys, connect wallets, charge automatically, or gate any simulator features. Tips support independent development, not PokeClash League or its asset creators.

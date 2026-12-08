@@ -39,7 +39,7 @@ const editor=$('editor');
 function mode() {return catalog?.modes.find(x=>x.id===config.mode) || catalog?.modes[0];}
 function portrait(id, alternate, mood='Normal') {
   const portraits=window.PORTRAITS?.[id];
-  const src=alternate || portraits?.[mood] || portraits?.Normal;
+  const src=alternate || portraits?.[mood] || portraits?.Normal || species?.[id]?.portrait;
   return typeof src==='string' && src.startsWith('data:image/png;base64,') ? src : './mark.svg';
 }
 function requestPortraits() {
@@ -368,7 +368,7 @@ function handle(message) {
 }
 function connect() {
   workers?.terminate();
-  workers=new Worker('./battle-worker.js');
+  workers=new Worker('./battle-worker.js?v=20261208');
   workers.onmessage=({data})=>handle(data);
   workers.onerror=()=>handle({type:catalog?'error':'load-error',message:'The battle worker stopped unexpectedly. Reload to reconnect.'});
 }

@@ -2,7 +2,7 @@
 self.window = self;
 self.PKC_PVP = true;
 const upstream = 'https://pokeclashleague.xyz/';
-const scripts = ['dex.js', 'evo.js', 'learn.js', 'mega.js', 'forms.js', 'data.js', 'engine.js', 'econ-core.js'];
+const scripts = ['dex.js', 'evo.js', 'learn.js', 'mega.js', 'forms.js', 'data.js', 'engine.js', 'fusion.js', 'econ-core.js'];
 const skills = {sd:'Swords Dance', id:'Iron Defense', ag:'Agility', fe:'Focus Energy', dt:'Double Team', gd:'Drain Punch', ch:'Charge', rc:'Recover', pr:'Protect', en:'Endure', gi:'Giga Impact'};
 const send = (type, data = {}) => postMessage({type, ...data});
 let runtime;
@@ -10,9 +10,9 @@ const loadedTimings = new Set();
 let batch;
 
 function bootstrap() {
-  importScripts(...scripts.map(script => upstream + script));
+  importScripts(...scripts.map(script => upstream + script + '?clashlab=20261208'));
   if (!self.GD?.SPECIES || typeof self.VE?.Battle !== 'function' || typeof self.EconCore !== 'function') throw Error('The upstream engine did not load.');
-  importScripts('./battle-runtime.js');
+  importScripts('./battle-runtime.js?v=20261208');
   runtime = createBattleRuntime(self);
   const {core,modes} = runtime;
   self.SPRITE_T = {};
@@ -25,8 +25,8 @@ function bootstrap() {
   const megaData=(p,f)=>p?{id:p.id,form:f,name:p.name,types:p.types,stone:p.stone,moves:movesFor(p.base,p.types),
     portrait:typeof p.por==='string'&&p.por.startsWith('data:image/png;base64,')?p.por:null,...statData(p,p.b)}:null;
   const heldFormsFor=s=>Object.entries(self.FORMS?.[s.id]||{}).flatMap(([key,f])=>{const k=core.CFG.items.findIndex(it=>it.k===key);if(k<0)return [];const item=core.CFG.items[k],h=core.heldFx({k,r:item.r},s.id);if(!h)return [];const types=h.ty||s.types;return [{item:k,name:h.st?s.name+' (Origin Forme)':s.name+' ('+item.n+')',id:f.id,types,portrait:f.por,requiredItem:item.n,specialType:h.mty||null,...statData({...s,...h.st},s.base),moves:movesFor(s.id,types)}];});
-  const species = Object.values(GD.SPECIES).map(s => ({
-    id:s.id,name:s.name,types:s.types,rarity:GD.RAR[s.rar].n,rarityColor:GD.RAR[s.rar].c,
+  const species = [...Object.values(GD.SPECIES), ...(self.OVMY||[]).filter(id=>GD.SPECIES[id]&&!Object.prototype.propertyIsEnumerable.call(GD.SPECIES,id)).map(id=>GD.SPECIES[id])].map(s => ({
+    id:s.id,name:s.name,types:s.types,rarity:s.myth?'Mythic':GD.RAR[s.rar].n,rarityColor:s.myth?'#e5baff':GD.RAR[s.rar].c,portrait:self.OVPOR?.[s.id]||null,
     role:GD.ROLES[s.role].n,roleDescription:GD.ROLES[s.role].d,ranged:!!GD.ROLES[s.role].ranged,ability:s.abN,abilityKey:s.ab,
     ...statData(s,s.base),abilityEffects:[1,2,3].map(l=>GD.ABIL[s.ab]?.d(l)||''),
     innate:GD.innateOf(s.id), learn:GD.learnOf(s.id),
@@ -487,7 +487,7 @@ function teamRate(q){
 
 function timingFor(id,ranged,load=false){
  const anim=ranged?'Shoot':'Attack';
- if(load&&!loadedTimings.has(id)){try{importScripts(upstream+'sp/'+encodeURIComponent(id)+'.js');if(self.SPRITE_T[id])loadedTimings.add(id);}catch{}}
+ if(load&&!loadedTimings.has(id)){try{importScripts(upstream + 'sp/' + encodeURIComponent(id) + '.js?clashlab=20261208');if(self.SPRITE_T[id])loadedTimings.add(id);}catch{}}
  const t=self.SPRITE_T?.[id],a=t&&(t[anim]||t.Idle);
  if(!a||!Array.isArray(a.d)||!a.d.length)return {available:false,anim};
  const frames=a.d.reduce((sum,v)=>sum+v,0);
@@ -499,7 +499,7 @@ function benchmark(config, job) {
   for (const id of new Set(config.teams.flat().filter(Boolean).map(slot => slot.id))) {
     if (loadedTimings.has(id)) continue;
     try {
-      importScripts(upstream + 'sp/' + encodeURIComponent(id) + '.js');
+      importScripts(upstream + 'sp/' + encodeURIComponent(id) + '.js?clashlab=20261208');
       loadedTimings.add(id);
     } catch {
       // The game engine supplies default timings when a sheet is unavailable.
