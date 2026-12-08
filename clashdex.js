@@ -1,4 +1,7 @@
 /* ClashDex: local, read-only scouting of the engine catalog. */
+import {compileDexQuery,indexDex,scoreDex} from './dex-search.mjs?v=1';
+const indices=new WeakMap();
+const dexOrder=new Intl.Collator('en',{numeric:true});
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>Number.isFinite(Number(v))?Number(v):0;
 const pct=(v,max)=>Math.min(100,Math.max(0,100*num(v)/Math.max(1,max)));
@@ -24,9 +27,11 @@ export function metric(c,p,k){
  return num(p[k]);
 }
 export function filterDex(c,entries,f,favorites=new Set()){
- const q=(f.q||'').trim().toLowerCase(),threshold=f.min===''||f.min==null?null:Number(f.min);
+ const query=compileDexQuery(f.q),scores=new Map(),threshold=f.min===''||f.min==null?null:Number(f.min);
+ let index=indices.get(entries);
+ if(query.q&&index?.catalog!==c){index={catalog:c,rows:indexDex(c,entries)};indices.set(entries,index);}
  const rows=entries.filter(p=>{
-  if(f.forms==='base'&&p.kind!=='base'||f.forms==='mega'&&p.kind!=='mega'||f.forms==='held'&&p.kind!=='held')return false;
+  if((f.forms==='base'||f.forms==='auto'&&!query.q)&&p.kind!=='base'||f.forms==='mega'&&p.kind!=='mega'||f.forms==='held'&&p.kind!=='held')return false;
   if(f.rarity&&p.rarity!==f.rarity||f.role&&p.role!==f.role||f.type&&!p.types.includes(f.type)||f.type2&&!p.types.includes(f.type2))return false;
   if(f.ability&&p.ability!==f.ability||f.tm&&!p.learn.includes(f.tm)||f.ranged==='ranged'&&!p.ranged||f.ranged==='melee'&&p.ranged)return false;
   if(f.stage==='final'&&p.evolutions?.length||f.stage==='first'&&p.previous)return false;
@@ -36,12 +41,16 @@ export function filterDex(c,entries,f,favorites=new Set()){
   if(f.attackType&&outgoing(c,p,f.attackType)<=1)return false;
   if(f.resistType&&eff(c,f.resistType,p.types)>=1)return false;
   if(f.maxWeak!==''&&f.maxWeak!=null&&metric(c,p,'weak')>Number(f.maxWeak))return false;
-  const words=[p.name,p.speciesId,p.ability,p.role,p.rarity,p.ranged?'ranged':'melee',...p.types.map(t=>c.types[t]),...p.learn.map(t=>c.skills[t]),...p.mega].join(' ').toLowerCase();
-  return !q||q.split(/\s+/).every(w=>words.includes(w)||String(Number(p.speciesId))===w);
+  if(!query.q)return true;
+  const score=scoreDex(index.rows.get(p.key),query);
+  if(score>=0)scores.set(p.key,score);
+  return score>=0;
  });
  const dir=f.dir==='asc'?1:-1;
  return rows.sort((a,b)=>{
-  const delta=f.sort==='name'?a.name.localeCompare(b.name):f.sort==='id'?Number(a.speciesId)-Number(b.speciesId)||a.form-b.form:metric(c,a,f.sort)-metric(c,b,f.sort);
+  if(f.sort==='relevance'&&query.q){const byMatch=scores.get(b.key)-scores.get(a.key);if(byMatch)return byMatch;}
+  const sort=f.sort==='relevance'?'id':f.sort;
+  const delta=sort==='name'?a.name.localeCompare(b.name):sort==='id'?dexOrder.compare(a.speciesId,b.speciesId)||a.form-b.form:metric(c,a,sort)-metric(c,b,sort);
   return delta*dir||a.name.localeCompare(b.name)||a.key.localeCompare(b.key);
  });
 }
@@ -51,15 +60,15 @@ function statBar(label,v,max,kind,delta=null){return '<div class="cx-stat"><span
 function readFavorites(){try{return new Set(JSON.parse(localStorage.getItem('clashdex-favorites-v1')||'[]').filter(v=>typeof v==='string'))}catch{return new Set()}}
 function saveFavorites(v){try{localStorage.setItem('clashdex-favorites-v1',JSON.stringify([...v]))}catch{}}
 const rangeChip=p=>'<span class="cx-range '+(p.ranged?'cx-range-r':'cx-range-m')+'">'+(p.ranged?'◉ Ranged':'⚔ Melee')+'</span>';
-const defaults=()=>({q:'',rarity:'',type:'',type2:'',role:'',ability:'',tm:'',ranged:'',stage:'',forms:'base',sort:'id',dir:'asc',minStat:'spd',min:'',minStat2:'atk',min2:'',attackType:'',resistType:'',maxWeak:'',megaOnly:false,dual:false,favorites:false});
+const defaults=()=>({q:'',rarity:'',type:'',type2:'',role:'',ability:'',tm:'',ranged:'',stage:'',forms:'auto',sort:'id',dir:'asc',minStat:'spd',min:'',minStat2:'atk',min2:'',attackType:'',resistType:'',maxWeak:'',megaOnly:false,dual:false,favorites:false});
 export function mountDex(api){
  const d=document.createElement('dialog');d.className='dex-dialog clashdex-v2';d.setAttribute('aria-labelledby','cx-title');
  d.innerHTML=`<header class="dialog-head cx-head"><div><div class="cx-eyebrow">CLASHLAB / SCOUTING DATABASE</div><h2 id="cx-title">ClashDex</h2></div><button class="icon-btn" data-close aria-label="Close Pokédex">×</button></header>
  <div class="cx-workspace">
  <section class="cx-browser" aria-label="Browse Pokémon">
- <div class="cx-browser-toolbar"><div class="cx-search"><input id="dex-query" type="search" autocomplete="off" placeholder="Search name, #, ability, TM…" aria-label="Search Pokémon"><button class="quiet cx-filter-trigger" data-open-filters aria-haspopup="dialog" aria-controls="cx-filter-sheet" aria-label="Open advanced filters">Filters <span data-filter-count></span></button></div>
+ <div class="cx-browser-toolbar"><div class="cx-search"><div class="cx-search-field"><input id="dex-query" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Name, #, ability or TM" aria-label="Search Pokémon"><button class="quiet" type="button" data-clear-search aria-label="Clear search" hidden>×</button></div><button class="quiet cx-filter-trigger" data-open-filters aria-haspopup="dialog" aria-controls="cx-filter-sheet" aria-label="Open advanced filters">Filters <span data-filter-count></span></button></div>
  <div class="cx-range-switch" aria-label="Attack range"><button data-range="">All <small data-range-count="all"></small></button><button data-range="melee">⚔ Melee <small data-range-count="melee"></small></button><button data-range="ranged">◉ Ranged <small data-range-count="ranged"></small></button></div><div class="cx-compact-sort"><label class="cx-sort-select"><span class="cx-sr-only">Sort by</span><select data-filter="sort" aria-label="Sort Pokémon"></select></label><button class="quiet" data-direction aria-label="Change sort direction">↑</button><div class="cx-view-toggle" aria-label="Result view"><button data-layout="list" aria-label="Portrait list">List</button><button data-layout="table" aria-label="Stat table">Stats</button><button data-layout="grid" aria-label="Grid view">Grid</button></div></div>
- <dialog id="cx-filter-sheet" class="cx-filter-dialog" aria-labelledby="cx-filter-title"><header class="cx-filter-head"><h3 id="cx-filter-title">Scouting filters</h3><button class="quiet" data-close-filters aria-label="Close filters">×</button></header><div class="cx-filter-body"><div class="cx-quick" aria-label="Quick rankings"><button data-sort="id">Dex #</button><button data-sort="spd">Fastest</button><button data-sort="atk">Attack</button><button data-sort="def">Defense</button><button data-sort="hp">HP</button><button data-sort="bst">BST</button><button data-sort="coverage">Coverage</button><button data-sort="resist">Resistances</button></div><div class="cx-scout-presets"><label>Scout preset<select data-preset><option value="">Custom filters</option><option value="melee">Fast melee</option><option value="ranged">Ranged attackers</option><option value="tank">High bulk</option><option value="coverage">Wide type coverage</option><option value="resist">Low weaknesses</option><option value="mega">Mega power</option></select></label></div><div class="cx-filter-grid"><label>Forms<select data-filter="forms"><option value="base">Base only</option><option value="both">All forms</option><option value="mega">Mega only</option><option value="held">Held-item forms</option></select></label></div><div class="cx-filter-grid">
+ <dialog id="cx-filter-sheet" class="cx-filter-dialog" aria-labelledby="cx-filter-title"><header class="cx-filter-head"><h3 id="cx-filter-title">Scouting filters</h3><button class="quiet" data-close-filters aria-label="Close filters">×</button></header><div class="cx-filter-body"><div class="cx-quick" aria-label="Quick rankings"><button data-sort="id">Dex #</button><button data-sort="spd">Fastest</button><button data-sort="atk">Attack</button><button data-sort="def">Defense</button><button data-sort="hp">HP</button><button data-sort="bst">BST</button><button data-sort="coverage">Coverage</button><button data-sort="resist">Resistances</button></div><div class="cx-scout-presets"><label>Scout preset<select data-preset><option value="">Custom filters</option><option value="melee">Fast melee</option><option value="ranged">Ranged attackers</option><option value="tank">High bulk</option><option value="coverage">Wide type coverage</option><option value="resist">Low weaknesses</option><option value="mega">Mega power</option></select></label></div><div class="cx-filter-grid"><label>Forms<select data-filter="forms"><option value="auto">Base to browse, all forms to search</option><option value="base">Base only</option><option value="both">All forms</option><option value="mega">Mega only</option><option value="held">Held-item forms</option></select></label></div><div class="cx-filter-grid">
  <label>Rarity<select data-filter="rarity"></select></label><label>Type<select data-filter="type"></select></label><label>Also has type<select data-filter="type2"></select></label><label>Role<select data-filter="role"></select></label><label>Ability<select data-filter="ability"></select></label><label>TM<select data-filter="tm"></select></label><label>Evolution stage<select data-filter="stage"><option value="">All stages</option><option value="first">First / standalone</option><option value="final">Final stage</option></select></label><label>Minimum stat<select data-filter="minStat"></select></label><label>At least<input data-filter="min" type="number" min="0" max="999999" placeholder="No minimum"></label><label>Second minimum stat<select data-filter="minStat2"></select></label><label>At least<input data-filter="min2" type="number" min="0" max="999999" placeholder="No minimum"></label><label>Super effective against<select data-filter="attackType"></select></label><label>Resists incoming type<select data-filter="resistType"></select></label><label>Max type weaknesses<input data-filter="maxWeak" type="number" min="0" max="18" placeholder="Any"></label></div>
  <div class="cx-checks"><label><input type="checkbox" data-filter="megaOnly"> Mega capable</label><label><input type="checkbox" data-filter="dual"> Dual-type</label><label><input type="checkbox" data-filter="favorites"> Favorites only</label></div></div><footer class="cx-filter-footer"><button class="quiet" data-reset>Reset all</button><button class="primary" data-close-filters>Show results</button></footer></dialog>
  <div class="cx-active-filters" data-active-filters></div><div class="cx-results-head"><span id="dex-count" role="status"></span><div class="cx-result-actions"><button class="quiet cx-rank-launch" data-build-ranks aria-haspopup="dialog" aria-label="Open auto build rankings">Auto Build</button><button class="quiet" data-favorites-toggle aria-label="Show favorites" aria-pressed="false">☆</button><button class="quiet" data-compare-open disabled>Compare (0/2)</button></div></div></div><div class="cx-results-scroll" tabindex="0" aria-label="Pokémon results"><div id="dex-results" class="cx-list"></div><button id="dex-more" class="secondary">Load more</button></div>
@@ -133,7 +142,7 @@ export function mountDex(api){
  function initFilters(){
   const distinct=(key)=>[...new Set(c.species.map(p=>p[key]))].filter(Boolean).sort().map(v=>[v,v]);
   const set=(key,values)=>{$('[data-filter="'+key+'"]').innerHTML=options(values,f[key])};
-  set('sort',[['id','Dex number'],['name','Name'],...metrics]);
+  set('sort',[['relevance','Best match'],['id','Dex number'],['name','Name'],...metrics]);
   set('minStat',metrics);set('minStat2',metrics);
   set('rarity',[['','All rarities'],...distinct('rarity')]);
   set('role',[['','All roles'],...distinct('role')]);
@@ -142,32 +151,35 @@ export function mountDex(api){
   const ts=[['','Any type'],...Object.entries(c.types).sort((a,b)=>a[1].localeCompare(b[1]))];set('type',ts);set('type2',ts);set('attackType',ts);set('resistType',ts);
   sync();
  }
- function sync(){
+ function sync(pool=filterDex(c,entries,{...f,ranged:''},favorites)){
   if($('#dex-query').value!==f.q)$('#dex-query').value=f.q;
+  $('[data-clear-search]').hidden=!f.q;
   all('[data-filter]').forEach(el=>{const v=f[el.dataset.filter];if(el.type==='checkbox')el.checked=!!v;else if(el.value!==String(v??''))el.value=v??'';});
   $('[data-direction]').textContent=f.dir==='asc'?'↑':'↓';
   $('[data-direction]').title=f.dir==='asc'?'Ascending · click for descending':'Descending · click for ascending';
   all('[data-sort]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sort===f.sort)));
   const active=['rarity','type','type2','role','ability','tm','ranged','stage','megaOnly','dual','favorites','min','min2','attackType','resistType','maxWeak'].filter(k=>f[k]!==''&&f[k]!==false&&f[k]!=null);
-  if(f.forms!=='base')active.push('forms');const count=active.length;
+  if(f.forms!=='auto')active.push('forms');const count=active.length;
   const names={type:'Type',type2:'Also',rarity:'Rarity',role:'Role',ability:'Ability',tm:'TM',ranged:'Range',forms:'Forms',stage:'Stage',megaOnly:'Mega capable',dual:'Dual-type',favorites:'Favorites',min:labels[f.minStat]+' ≥',min2:labels[f.minStat2]+' ≥',attackType:'Strong vs',resistType:'Resists',maxWeak:'Weaknesses ≤'};
   $('[data-active-filters]').innerHTML=active.map(k=>'<button data-clear-filter="'+k+'" title="Remove filter">'+esc(names[k])+ (f[k]===true?'':' '+esc(c.types[f[k]]||c.skills[f[k]]||f[k]))+' ×</button>').join('');
   all('[data-range]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.range===f.ranged)));
-  const pool=filterDex(c,entries,{...f,ranged:''},favorites);$('[data-range-count="all"]').textContent=pool.length;$('[data-range-count="melee"]').textContent=pool.filter(p=>!p.ranged).length;$('[data-range-count="ranged"]').textContent=pool.filter(p=>p.ranged).length;
+  $('[data-range-count="all"]').textContent=pool.length;$('[data-range-count="melee"]').textContent=pool.filter(p=>!p.ranged).length;$('[data-range-count="ranged"]').textContent=pool.filter(p=>p.ranged).length;
   all('[data-layout]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.layout===layout)));
   $('[data-filter-count]').textContent=count?'('+count+')':'';const fav=$('[data-favorites-toggle]');fav.textContent=f.favorites?'★':'☆';fav.setAttribute('aria-pressed',String(f.favorites));
  }
  function pic(p,cls=''){const src=api.portrait(p.speciesId,p.portrait);return '<img class="'+cls+'" data-portrait="'+esc(p.speciesId)+'" src="'+esc(src)+'" alt="" width="64" height="64">'}
  function renderList(){
-  rows=filterDex(c,entries,f,favorites);sync();updateCount();$('.cx-filter-footer .primary').textContent='Show '+rows.length+' results';
-  $('#dex-count').textContent=rows.length+' '+(f.forms==='base'?'Pokémon':'forms')+' · '+(f.sort==='id'?'Dex #':f.sort==='name'?'Name':labels[f.sort])+' '+(f.dir==='asc'?'↑':'↓');
+  const pool=filterDex(c,entries,{...f,ranged:''},favorites);
+  rows=f.ranged?pool.filter(p=>f.ranged==='ranged'?p.ranged:!p.ranged):pool;sync(pool);updateCount();$('.cx-filter-footer .primary').textContent='Show '+rows.length+' results';
+  $('#dex-count').textContent=rows.length+' '+(f.forms==='base'||f.forms==='auto'&&!compileDexQuery(f.q).q?'Pokémon':'results')+' · '+(f.sort==='relevance'?'Best match':(f.sort==='id'?'Dex #':f.sort==='name'?'Name':labels[f.sort])+' '+(f.dir==='asc'?'↑':'↓'));
   const results=$('#dex-results');results.classList.toggle('cx-table-view',layout==='table');results.classList.toggle('cx-grid-view',layout==='grid');
   if(layout==='table'&&rows.length){const cols=[['hp','HP'],['atk','ATK'],['def','DEF'],['spd','SPD'],['bst','BST']];results.innerHTML='<div class="cx-table-scroll"><table class="cx-stat-table"><thead><tr><th scope="col">Pokémon / range</th>'+cols.map(([k,l])=>'<th scope="col"><button data-table-sort="'+k+'" aria-label="Sort by '+esc(labels[k])+'">'+l+(f.sort===k?(f.dir==='asc'?' ↑':' ↓'):'')+'</button></th>').join('')+'</tr></thead><tbody>'+rows.slice(0,limit).map(p=>'<tr'+(selected===p.key?' class="cx-table-selected"':'')+'><th scope="row"><button class="cx-table-name" data-pokemon="'+esc(p.key)+'"><strong>'+esc(p.name)+'</strong>'+rangeChip(p)+'</button></th>'+cols.map(([k])=>'<td>'+num(p[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
   else results.innerHTML=rows.slice(0,limit).map((p,i)=>{
-   const value=f.sort==='id'?'#'+p.speciesId:f.sort==='name'?'#'+p.speciesId:metric(c,p,f.sort);
-   const ordinal=['id','name'].includes(f.sort)?i+1:rows.findIndex(x=>metric(c,x,f.sort)===value)+1;
-   return '<article class="cx-row'+(selected===p.key?' cx-selected':'')+'" style="--rar:'+color(p.rarityColor)+'"><button class="cx-open" data-pokemon="'+esc(p.key)+'" aria-label="View '+esc(p.name)+' profile" aria-current="'+(selected===p.key?'true':'false')+'"><span class="cx-rank">'+(f.sort==='id'?'#'+esc(p.speciesId):String(ordinal).padStart(2,'0'))+'</span>'+pic(p)+'<span class="cx-row-text"><strong>'+esc(p.name)+'</strong><span class="cx-rarity">'+esc(p.rarity)+(p.kind==='mega'?' · Mega':p.kind==='held'?' · Held form':'')+'</span><span class="cx-type-line">'+p.types.map(t=>typeChip(c,t)).join('')+rangeChip(p)+'</span></span><span class="cx-metric">'+esc(value)+'<small>'+esc(f.sort==='id'||f.sort==='name'?'Dex':labels[f.sort]?.replace('Combat ','').replace('Base stat total (BST)','BST'))+'</small></span></button><button class="cx-star" data-favorite="'+esc(p.key)+'" aria-label="'+(favorites.has(p.key)?'Remove':'Add')+' '+esc(p.name)+' favorite" aria-pressed="'+favorites.has(p.key)+'">'+(favorites.has(p.key)?'★':'☆')+'</button></article>';
-  }).join('')||'<div class="cx-empty"><strong>No matching Pokémon</strong><p>Try removing a filter or clearing the search.</p><button class="secondary" data-reset>Clear all filters</button></div>';
+   const isDex=['relevance','id','name'].includes(f.sort);
+   const value=isDex?'#'+p.speciesId:metric(c,p,f.sort);
+   const ordinal=isDex?i+1:rows.findIndex(x=>metric(c,x,f.sort)===value)+1;
+   return '<article class="cx-row'+(selected===p.key?' cx-selected':'')+'" style="--rar:'+color(p.rarityColor)+'"><button class="cx-open" data-pokemon="'+esc(p.key)+'" aria-label="View '+esc(p.name)+' profile" aria-current="'+(selected===p.key?'true':'false')+'"><span class="cx-rank">'+(f.sort==='id'?'#'+esc(p.speciesId):String(ordinal).padStart(2,'0'))+'</span>'+pic(p)+'<span class="cx-row-text"><strong>'+esc(p.name)+'</strong><span class="cx-rarity">'+esc(p.rarity)+(p.kind==='mega'?' · Mega':p.kind==='held'?' · Held form':'')+'</span><span class="cx-type-line">'+p.types.map(t=>typeChip(c,t)).join('')+rangeChip(p)+'</span></span><span class="cx-metric">'+esc(value)+'<small>'+esc(isDex?'Dex':labels[f.sort]?.replace('Combat ','').replace('Base stat total (BST)','BST'))+'</small></span></button><button class="cx-star" data-favorite="'+esc(p.key)+'" aria-label="'+(favorites.has(p.key)?'Remove':'Add')+' '+esc(p.name)+' favorite" aria-pressed="'+favorites.has(p.key)+'">'+(favorites.has(p.key)?'★':'☆')+'</button></article>';
+  }).join('')||'<div class="cx-empty"><strong>No matching Pokémon</strong><p>Try another name, or remove filters without losing your search.</p><button class="secondary" data-reset>Clear filters</button></div>';
   $('#dex-more').hidden=rows.length<=limit;$('#dex-more').textContent='Load '+Math.min(30,Math.max(0,rows.length-limit))+' more ('+Math.min(rows.length,limit)+' / '+rows.length+')';
   api.requestPortraits();
  }
@@ -239,6 +251,18 @@ export function mountDex(api){
   $('[data-profile]').innerHTML='<div class="cx-profile-nav"><button class="quiet" data-back>← Browse</button><button class="quiet" data-end-compare>Back to profile</button><button class="quiet" data-clear-pins>Clear pins</button></div><section class="cx-panel"><h3>Head-to-head scouting</h3><div class="cx-compare-pair">'+pair.map(p=>'<div>'+pic(p,'cx-compare-art')+'<h4>'+esc(p.name)+'</h4>'+p.types.map(t=>typeChip(c,t)).join('')+'<p>'+rangeChip(p)+'</p></div>').join('')+'</div>'+keys.map(k=>{const vs=pair.map(p=>metric(c,p,k)),max=Math.max(1,...entries.map(p=>metric(c,p,k)));return '<div class="cx-compare-stat"><h4>'+esc(labels[k])+'</h4>'+statBar(pair[0].name,vs[0],max,'cx-side-a')+statBar(pair[1].name,vs[1],max,'cx-side-b')+'</div>'}).join('')+'<p class="cx-muted">Level 1 battle stats and original BST. Attribute comparison, not a win prediction.</p></section>';
   api.requestPortraits();
  }
+ function search(value){
+  const old=compileDexQuery(f.q).q,next=compileDexQuery(value).q;
+  if(next&&!old&&f.sort==='id'&&f.dir==='asc')f.sort='relevance';
+  if(!next&&f.sort==='relevance'){f.sort='id';f.dir='asc';}
+  f.q=value;$('[data-preset]').value='';limit=30;$('.cx-results-scroll').scrollTop=0;renderList();
+ }
+ $('#dex-query').addEventListener('keydown',e=>{
+  if(e.isComposing||e.key!=='Enter'&&e.key!=='ArrowDown'||!rows.length)return;
+  e.preventDefault();
+  if(e.key==='Enter')showProfile(rows[0].key);
+  else $('#dex-results [data-pokemon]')?.focus();
+ });
  function update(reset=true){if(reset){limit=30;$('.cx-results-scroll').scrollTop=0;}renderList();if(view==='compare')renderCompare();else if(selected)renderProfile();}
  d.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
@@ -252,7 +276,8 @@ export function mountDex(api){
   if(b.hasAttribute('data-close-filters')){$('.cx-filter-dialog').close();return;}
   if(b.hasAttribute('data-favorites-toggle')){f.favorites=!f.favorites;update();return;}
   if(b.hasAttribute('data-close')){if($('.cx-filter-dialog').open)$('.cx-filter-dialog').close();d.close();return;}
-  if(b.hasAttribute('data-reset')){f=defaults();$('[data-preset]').value='';update();return;}
+  if(b.hasAttribute('data-clear-search')){search('');$('#dex-query').focus();return;}
+  if(b.hasAttribute('data-reset')){const q=f.q;f={...defaults(),q,sort:q?'relevance':'id'};$('[data-preset]').value='';update();return;}
   if(b.hasAttribute('data-range')){f.ranged=b.dataset.range;$('[data-preset]').value='';update();return;}
   if(b.dataset.layout){layout=b.dataset.layout;renderList();return;}
   if(b.dataset.tableSort){$('[data-preset]').value='';f.dir=f.sort===b.dataset.tableSort&&f.dir==='desc'?'asc':'desc';f.sort=b.dataset.tableSort;update();return;}
@@ -276,17 +301,20 @@ export function mountDex(api){
  d.addEventListener('input',e=>{
   const el=e.target;
   if(el.id==='cx-level'){level=Number(el.value);$('[data-stat-list]').innerHTML=statGroup(byKey.get(selected));el.previousElementSibling.querySelector('b').textContent=level;el.nextElementSibling.textContent='Lv '+level;return;}
-  if(el.id==='dex-query'){$('[data-preset]').value='';f.q=el.value;limit=30;$('.cx-results-scroll').scrollTop=0;renderList();return;}
+  if(el.id==='dex-query'&&!e.isComposing){search(el.value);return;}
   if(el.dataset.filter&&el.type==='number'){$('[data-preset]').value='';f[el.dataset.filter]=el.value;limit=30;$('.cx-results-scroll').scrollTop=0;renderList();}
  });
+ $('#dex-query').addEventListener('compositionend',e=>search(e.target.value));
  d.addEventListener('change',e=>{const el=e.target,k=el.dataset.filter;
  if(el.hasAttribute('data-rank-metric')){rankLimit=30;$('.cx-rank-scroll').scrollTop=0;runRank();return;}
  if(el.dataset.rankField){rankDirty=true;$('[data-rank-status]').textContent='Settings changed · calculate to update rankings.';return;}
- if(el.dataset.build||el.dataset.tm!==undefined||el.dataset.tmRank!==undefined){const p=byKey.get(selected);if(!p)return;const b=buildFor(p);if(el.dataset.tm!==undefined)b.tms[Number(el.dataset.tm)].k=el.value;else if(el.dataset.tmRank!==undefined)b.tms[Number(el.dataset.tmRank)].lv=Number(el.value);else{const key=el.dataset.build;b[key]=el.type==='checkbox'?el.checked:['lv','ability','hpPct','synergy'].includes(key)?Math.max(1,Math.min(key==='lv'?50:key==='hpPct'?100:key==='synergy'?6:3,Math.trunc(Number(el.value)||1))):el.value;}renderProfile();return;}if(el.hasAttribute('data-preset')){const v=el.value;if(!v)return;const preset={melee:{ranged:'melee',sort:'spd'},ranged:{ranged:'ranged',sort:'pressure'},tank:{sort:'bulk'},coverage:{sort:'coverage'},resist:{sort:'weak',dir:'asc'},mega:{forms:'mega',sort:'bst'}}[v];if(preset){f={...defaults(),...preset,dir:preset.dir||'desc'};update();}return;}if(!k||el.type==='number')return;$('[data-preset]').value='';f[k]=el.type==='checkbox'?el.checked:el.value;if(k==='sort')f.dir=['id','name','weak'].includes(f.sort)?'asc':'desc';update();});
- return {open(){
+ if(el.dataset.build||el.dataset.tm!==undefined||el.dataset.tmRank!==undefined){const p=byKey.get(selected);if(!p)return;const b=buildFor(p);if(el.dataset.tm!==undefined)b.tms[Number(el.dataset.tm)].k=el.value;else if(el.dataset.tmRank!==undefined)b.tms[Number(el.dataset.tmRank)].lv=Number(el.value);else{const key=el.dataset.build;b[key]=el.type==='checkbox'?el.checked:['lv','ability','hpPct','synergy'].includes(key)?Math.max(1,Math.min(key==='lv'?50:key==='hpPct'?100:key==='synergy'?6:3,Math.trunc(Number(el.value)||1))):el.value;}renderProfile();return;}if(el.hasAttribute('data-preset')){const v=el.value;if(!v)return;const preset={melee:{ranged:'melee',sort:'spd'},ranged:{ranged:'ranged',sort:'pressure'},tank:{sort:'bulk'},coverage:{sort:'coverage'},resist:{sort:'weak',dir:'asc'},mega:{forms:'mega',sort:'bst'}}[v];if(preset){f={...defaults(),...preset,dir:preset.dir||'desc'};update();}return;}if(!k||el.type==='number')return;$('[data-preset]').value='';f[k]=el.type==='checkbox'?el.checked:el.value;if(k==='sort')f.dir=['id','name','weak','relevance'].includes(f.sort)?'asc':'desc';update();});
+ return {open(query){
   c=api.getCatalog();if(!c)return;
   entries=entriesFor(c);byKey=new Map(entries.map(p=>[p.key,p]));bySpecies=new Map(entries.filter(p=>p.kind==='base').map(p=>[p.id,p]));
-  pins=pins.filter(k=>byKey.has(k));favorites=readFavorites();initFilters();d.classList.remove('cx-detail-open');view='profile';limit=30;$('.cx-results-scroll').scrollTop=0;
+  pins=pins.filter(k=>byKey.has(k));favorites=readFavorites();
+  if(typeof query==='string'){f={...defaults(),q:query,sort:'relevance'};selected=null;$('[data-preset]').value='';}
+  initFilters();d.classList.remove('cx-detail-open');view='profile';limit=30;$('.cx-results-scroll').scrollTop=0;
   if(!d.open)d.showModal();if(!selected||!byKey.has(selected))selected=filterDex(c,entries,f,favorites)[0]?.key||null;renderList();renderProfile();api.requestPortraits();
  }};
 }
