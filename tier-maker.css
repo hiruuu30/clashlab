@@ -61,7 +61,7 @@ body:has(.tier-maker[open]){overflow:hidden}
  .tier-selection{display:block}
  .tier-pick-head{justify-content:space-between;margin-bottom:4px}
  .tier-pick-head .tier-button{width:44px;padding:0;margin-left:auto;font-size:21px}
- .tier-choices{display:grid;grid-template-columns:repeat(6,minmax(44px,1fr));gap:3px}
+ .tier-choices{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:3px}
  .tier-choices button:not(.tier-unrank){width:auto}
  .tier-choices .tier-unrank{grid-column:1/-1}
  .tier-actions .tier-download{margin-left:auto}
@@ -73,4 +73,15 @@ body:has(.tier-maker[open]){overflow:hidden}
  .tier-pick-head{margin-bottom:0}
  .tier-choices{display:flex;flex-wrap:wrap}
  .tier-choices button:not(.tier-unrank){width:44px}
+}
+
+.tier-category-bar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#222;border-bottom:1px solid #414141;padding:7px 18px}
+.tier-category{display:flex;align-items:center;gap:8px;font:650 13px/1.2 system-ui,sans-serif;min-width:0;color:#efefef}
+.tier-category select{box-sizing:border-box;min-width:0;min-height:44px;max-width:100%;padding:5px 8px;appearance:auto;border-radius:6px;border:1px solid #686868;background:#171717;color:#fff;font:650 16px/1.2 system-ui,sans-serif}
+.tier-category-bar p{margin:0;text-align:right;flex:none;font:600 12px/1.2 system-ui,sans-serif;color:#cecece}
+@media(max-width:760px){
+ .tier-category-bar{padding:4px 8px}
+ .tier-category{gap:5px}
+ .tier-category select{font-size:16px;width:min(38vw,170px)}
+ .tier-category-bar p{font-size:11px}
 }

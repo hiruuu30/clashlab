@@ -2,19 +2,52 @@ import {compileDexQuery,indexDex,scoreDex} from './dex-search.mjs';
 
 export const tiers = [
  ['S','#ff7f7f'],['A','#ffbf7f'],['B','#ffdf7f'],
- ['C','#ffff7f'],['D','#bfff7f'],['F','#7fff7f']
+ ['C','#ffff7f'],['D','#bfff7f']
 ];
 const labels=tiers.map(([label])=>label);
 const emptyBoard=()=>Object.fromEntries(labels.map(t=>[t,[]]));
 const safe=(value)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const storageKey='clashlab-tier-board-v1';
+const legacyKey='clashlab-tier-board-v1';
+const storageKey='clashlab-tier-categories-v2';
+const defaultCategory='all';
+const regions=[
+ ['Kanto',1,151],['Johto',152,251],['Hoenn',252,386],['Sinnoh',387,493],
+ ['Unova',494,649],['Kalos',650,721],['Alola',722,807],['Galar',810,898],
+ ['Hisui',899,905],['Paldea',906,1025]
+];
+const rarityOrder=['Common','Uncommon','Rare','Epic','Legendary','Mythic'];
+// Banked game forms like 0646f01 use their base species' National Dex region.
+export function dexRegion(id){
+ const match=String(id??'').match(/^(\d{1,4})(?:f\d+)?$/i);
+ if(!match)return '';
+ const n=Number(match[1]);
+ return regions.find(([,start,end])=>n>=start&&n<=end)?.[0]||'';
+}
+export function categoriesFor(entries){
+ const found=new Set(entries.map(p=>p.rarity).filter(r=>typeof r==='string'&&r.trim()));
+ const rarity=[...rarityOrder.filter(r=>found.delete(r)),...[...found].sort()];
+ const populated=new Set(entries.map(p=>dexRegion(p.id)));
+ return [
+  {key:defaultCategory,name:'All Pokémon',group:'',matches:()=>true},
+  ...rarity.map(name=>({key:'rarity:'+name,name,group:'Rarity',matches:p=>p.rarity===name})),
+  ...regions.filter(([name])=>populated.has(name)).map(([name])=>({
+   key:'region:'+name,name,group:'Region of origin',matches:p=>dexRegion(p.id)===name
+  }))
+ ];
+}
+const record=value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{};
+function readStorage(key){
+ try{return record(JSON.parse(localStorage.getItem(key)));}catch{return {};}
+}
+
 const pageSize=30;
 
 export function cleanBoard(saved,valid){
  const next=emptyBoard(),seen=new Set();
  for(const t of labels){
-  if(!Array.isArray(saved?.[t]))continue;
-  for(const id of saved[t])if(valid.has(id)&&!seen.has(id)){seen.add(id);next[t].push(id);}
+  const tiles=Array.isArray(saved?.[t])?saved[t]:[];
+  const values=t==='D'&&Array.isArray(saved?.F)?[...tiles,...saved.F]:tiles;
+  for(const id of values)if(valid.has(id)&&!seen.has(id)){seen.add(id);next[t].push(id);}
  }
  return next;
 }
@@ -35,6 +68,10 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
  dialog.innerHTML=`
  <header class="tier-head"><div><small>CLASHLAB / COMMUNITY TOOLS</small><h2 id="tier-title">Pokémon Tier Maker</h2></div>
  <button class="tier-button tier-close" type="button" data-close aria-label="Close Tier Maker" autofocus>×</button></header>
+ <div class="tier-category-bar">
+  <label class="tier-category"><span>Category</span><select data-category aria-label="Tier list category"></select></label>
+  <p data-count></p>
+ </div>
  <div class="tier-scroll">
   <p class="tier-instructions">Drag a Pokémon onto a row, or tap its tile and pick a tier.</p>
   <div class="tier-board" data-board aria-label="Pokémon tier board"></div>
@@ -49,8 +86,10 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
  </div><span class="tier-sr" data-status role="status" aria-live="polite"></span>`;
  document.body.append(dialog);
  const $=s=>dialog.querySelector(s);
- const search=$('[data-search]'),pool=$('[data-pool]'),boardEl=$('[data-board]'),picker=$('[data-selection]'),scroll=$('.tier-scroll'),library=$('.tier-library');
- let mon=new Map(),index,board=emptyBoard(),page=0,selection='',dragging='',history=[],rowsById=new Map(),persisted=true,focusSource=null,exporting=false;
+ const categorySelect=$('[data-category]'),search=$('[data-search]'),pool=$('[data-pool]'),boardEl=$('[data-board]'),picker=$('[data-selection]'),scroll=$('.tier-scroll'),library=$('.tier-library');
+ let mon=new Map(),categories=[],category=defaultCategory,index,board=emptyBoard(),page=0,selection='',dragging='',rowsById=new Map(),persisted=true,focusSource=null,exporting=false;
+ let history=[],inMemory=new Map(),histories=new Map();
+ const categoryInfo=()=>categories.find(c=>c.key===category);
  const say=message=>{$('[data-status]').textContent=message;};
  const button=(id,rank)=>{
   const name=mon.get(id).name;
@@ -69,6 +108,7 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
   pool.innerHTML=results.slice(page*pageSize,(page+1)*pageSize).map(([p])=>button(p.id,'')).join('')||
    '<p class="tier-empty">'+(q.q?'No unranked Pokémon match this search.':'No unranked Pokémon left.')+'</p>';
   $('[data-total]').textContent=results.length+' '+(q.q?'matches': 'left to rank');
+  $('[data-count]').textContent=rowsById.size+' / '+mon.size+' ranked';
   $('[data-page]').textContent=(page+1)+' / '+pages;
   $('[data-prev]').disabled=page===0;$('[data-next]').disabled=page+1>=pages;
   if(dialog.open)requestPortraits();
@@ -85,8 +125,12 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
  }
  function render(){renderBoard();renderPool();renderSelection();}
  function save(){
-  try{localStorage.setItem(storageKey,JSON.stringify(board));persisted=true;}
-  catch{persisted=false;}
+  inMemory.set(category,board);
+  try{
+   const saved=readStorage(storageKey),boards=record(saved.boards);
+   localStorage.setItem(storageKey,JSON.stringify({...saved,active:category,boards:{...boards,[category]:board}}));
+   persisted=true;
+  }catch{persisted=false;}
  }
  function setBoard(next){
   if(next===board||JSON.stringify(next)===JSON.stringify(board))return false;
@@ -156,7 +200,7 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
   }
   if('download' in data&&!exporting){
    exporting=true;renderSelection();
-   try{await downloadBoard(board,mon,portrait);say('Tier list PNG ready.');}
+   try{await downloadBoard(board,mon,portrait,categoryInfo()?.name||'All Pokémon');say('Tier list PNG ready.');}
    catch{say('Could not export the image. Try again.');window.alert('Could not export the tier list. Please try again.');}
    finally{exporting=false;renderSelection();}
   }
@@ -168,19 +212,37 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
   const id=selection;selection='';renderSelection();
   [...dialog.querySelectorAll('[data-mon]')].find(el=>el.dataset.mon===id)?.focus({preventScroll:true});
  });
- function open(){
-  const catalog=getCatalog();if(!catalog||dialog.open)return;
-  const sameRoster=mon.size>0&&catalog.species.length===mon.size&&catalog.species.every(p=>mon.has(String(p.id)));
-  const entries=catalog.species.map(p=>({...p,id:String(p.id),key:String(p.id)}));
-  mon=new Map(entries.map(p=>[p.id,p]));
-  index=indexDex(catalog,entries);
-  let previous=board;
-  try{const saved=localStorage.getItem(storageKey);if(saved)previous=JSON.parse(saved);}
-  catch{}
+ function loadCategory(key,catalog){
+  category=categories.some(c=>c.key===key)?key:defaultCategory;
+  categorySelect.value=category;
+  const info=categoryInfo(),matches=catalog.species.map(p=>({...p,id:String(p.id),key:String(p.id)})).filter(info.matches);
+  mon=new Map(matches.map(p=>[p.id,p]));
+  index=indexDex(catalog,matches);
+  const previous=inMemory.get(category)??record(readStorage(storageKey).boards)[category]??
+   (category===defaultCategory?readStorage(legacyKey):null);
   board=cleanBoard(previous,mon);
-  if(!sameRoster)history=[];
-  selection='';page=0;search.value='';focusSource=document.activeElement;
-  render();dialog.showModal();scroll.scrollTop=0;requestPortraits();
+  if(!histories.has(category))histories.set(category,[]);
+  history=histories.get(category);
+  resetDrag();selection='';page=0;search.value='';render();scroll.scrollTop=0;
+ }
+ categorySelect.addEventListener('change',()=>{
+  const catalog=getCatalog();if(!catalog)return;
+  loadCategory(categorySelect.value,catalog);
+  try{const saved=readStorage(storageKey);localStorage.setItem(storageKey,JSON.stringify({...saved,active:category}));}catch{}
+  say(categoryInfo().name+' board. '+mon.size+' Pokémon.');
+ });
+ let catalogSource;
+ function open(){
+  const catalog=getCatalog();if(!catalog?.species?.length||dialog.open)return;
+  if(catalog!==catalogSource){histories=new Map();catalogSource=catalog;}
+  categories=categoriesFor(catalog.species);
+  const option=c=>'<option value="'+safe(c.key)+'">'+safe(c.name)+'</option>';
+  categorySelect.innerHTML=option(categories[0])+['Rarity','Region of origin'].map(group=>{
+   const entries=categories.filter(c=>c.group===group);
+   return entries.length?'<optgroup label="'+group+'">'+entries.map(option).join('')+'</optgroup>':'';
+  }).join('');
+  focusSource=document.activeElement;loadCategory(readStorage(storageKey).active||category,catalog);
+  dialog.showModal();requestPortraits();
  }
  opener.addEventListener('click',()=>{
   open();
@@ -194,13 +256,13 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
  return {open};
 }
 
-async function downloadBoard(board,mon,portrait){
+async function downloadBoard(board,mon,portrait,categoryName){
  const canvas=document.createElement('canvas');
  const columns=12,tile=68,label=74,top=56,rows=tiers.map(([rank,color])=>({rank,color,ids:board[rank].slice()}));
  const rowHeight=ids=>Math.max(1,Math.ceil(ids.length/columns))*tile;
  canvas.width=label+columns*tile;canvas.height=top+rows.reduce((sum,r)=>sum+rowHeight(r.ids),0)+34;
  const ctx=canvas.getContext('2d');ctx.fillStyle='#191919';ctx.fillRect(0,0,canvas.width,canvas.height);
- ctx.fillStyle='#fff';ctx.font='bold 23px system-ui';ctx.textBaseline='middle';ctx.fillText('ClashLab · Pokémon Tier List',16,top/2);
+ ctx.fillStyle='#fff';ctx.font='bold 23px system-ui';ctx.textBaseline='middle';ctx.fillText('ClashLab · '+categoryName+' Tier List',16,top/2,canvas.width-32);
  const sprites=new Map(await Promise.all(rows.flatMap(r=>r.ids).map(async id=>{
   const src=portrait(id);
   if(src==='./mark.svg')return [id,null];
@@ -224,6 +286,6 @@ async function downloadBoard(board,mon,portrait){
  }
  ctx.fillStyle='#ddd';ctx.textAlign='left';ctx.font='12px system-ui';ctx.fillText('ClashLab • Manual ranking',16,y+16);
  const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('Image export failed')),'image/png'));
- const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='clashlab-pokemon-tier-list.png';
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='clashlab-'+categoryName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-tier-list.png';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
