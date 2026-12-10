@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cleanBoard,moveTile,dexRegion,categoriesFor,isBaseEvolution,rarityBorder} from '../tier-maker.mjs';
+import {cleanBoard,moveTile,dexRegion,categoriesFor,isBaseEvolution,rarityBorder,buildTierRoster} from '../tier-maker.mjs';
 
 const roster=new Map(['garchomp','black-kyurem','white-kyurem','mamoswine'].map(id=>[id,true]));
 test('restores only valid and unique saved Pokémon',()=>{
@@ -59,4 +59,21 @@ test('portrait borders use validated game rarity colors',()=>{
  assert.equal(rarityBorder({rarityColor:'#ABC'}),'#ABC');
  assert.equal(rarityBorder({rarityColor:'#b57bff; color:red'}),'#777');
  assert.equal(rarityBorder(null),'#777');
+});
+
+test('Mega X and Y have distinct stable identities and inherit their species rarity and region',()=>{
+ const entries=buildTierRoster([{id:'0006',name:'Charizard',rarity:'Epic',rarityColor:'#b57bff',previous:'0005',
+  megaForms:[{id:'0006m1',form:1,name:'Mega Charizard X',portrait:'x'},{id:'0006m2',form:2,name:'Mega Charizard Y',portrait:'y'}]},
+ {id:'0049',name:'Venomoth',rarity:'Rare'}]);
+ const mega=entries.filter(p=>p.isMegaForm);
+ assert.deepEqual(mega.map(p=>[p.id,p.speciesId,p.imageId,p.name,p.portrait,rarityBorder(p)]),[
+  ['mega:0006:1','0006','0006m1','Mega Charizard X','x','#b57bff'],
+  ['mega:0006:2','0006','0006m2','Mega Charizard Y','y','#b57bff']
+ ]);
+ const categories=Object.fromEntries(categoriesFor(entries).map(c=>[c.key,c]));
+ assert.deepEqual(entries.filter(categories.mega.matches),mega);
+ assert.deepEqual(entries.filter(categories['rarity:Epic'].matches).map(p=>p.id),['0006',...mega.map(p=>p.id)]);
+ assert.equal(entries.filter(categories['region:Kanto'].matches).length,4);
+ assert.deepEqual(cleanBoard({S:[mega[0].id],A:[mega[1].id]},new Map(mega.map(p=>[p.id,p]))).A,[mega[1].id]);
+ assert.equal(isBaseEvolution({...mega[0],previous:null,evolutions:[{to:'0007'}]}),false);
 });

@@ -10,7 +10,9 @@ const safe=(value)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 const legacyKey='clashlab-tier-board-v1';
 const storageKey='clashlab-tier-categories-v2';
 const baseVisibilityKey='clashlab-tier-show-base-v1';
+const megaVisibilityKey='clashlab-tier-show-mega-v1';
 const defaultCategory='all';
+const megaCategory='mega';
 const regions=[
  ['Kanto',1,151],['Johto',152,251],['Hoenn',252,386],['Sinnoh',387,493],
  ['Unova',494,649],['Kalos',650,721],['Alola',722,807],['Galar',810,898],
@@ -24,20 +26,38 @@ export function dexRegion(id){
  const n=Number(match[1]);
  return regions.find(([,start,end])=>n>=start&&n<=end)?.[0]||'';
 }
+export function buildTierRoster(species){
+ const ordinary=[],mega=[],seen=new Set();
+ for(const p of species){
+  const id=String(p.id);
+  if(!seen.has(id)){ordinary.push({...p,id,key:id});seen.add(id);}
+  for(const form of p.megaForms??[]){
+   if(!form?.id||!form?.name)continue;
+   const key='mega:'+id+':'+String(form.form??form.id);
+   if(seen.has(key))continue;
+   seen.add(key);
+   mega.push({...p,id:key,key,speciesId:id,imageId:String(form.id),name:form.name,
+    types:form.types??p.types,portrait:form.portrait??null,isMegaForm:true});
+  }
+ }
+ return [...ordinary,...mega];
+}
+
 export function categoriesFor(entries){
  const found=new Set(entries.map(p=>p.rarity).filter(r=>typeof r==='string'&&r.trim()));
  const rarity=[...rarityOrder.filter(r=>found.delete(r)),...[...found].sort()];
- const populated=new Set(entries.map(p=>dexRegion(p.id)));
+ const populated=new Set(entries.map(p=>dexRegion(p.speciesId??p.id)));
  return [
   {key:defaultCategory,name:'All Pokémon',group:'',matches:()=>true},
+  ...(entries.some(p=>p.isMegaForm)?[{key:megaCategory,name:'Mega Evolutions',group:'',matches:p=>p.isMegaForm===true}]:[]),
   ...rarity.map(name=>({key:'rarity:'+name,name,group:'Rarity',matches:p=>p.rarity===name})),
   ...regions.filter(([name])=>populated.has(name)).map(([name])=>({
-   key:'region:'+name,name,group:'Region of origin',matches:p=>dexRegion(p.id)===name
+   key:'region:'+name,name,group:'Region of origin',matches:p=>dexRegion(p.speciesId??p.id)===name
   }))
  ];
 }
 export function isBaseEvolution(p){
- return !p?.previous&&Array.isArray(p?.evolutions)&&p.evolutions.some(e=>Boolean(e?.to));
+ return !p?.isMegaForm&&!p?.previous&&Array.isArray(p?.evolutions)&&p.evolutions.some(e=>Boolean(e?.to));
 }
 export function rarityBorder(p){
  const color=p?.rarityColor;
@@ -85,8 +105,12 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
   <div class="tier-board" data-board aria-label="Pokémon tier board"></div>
   <section class="tier-library" aria-labelledby="tier-library-title" data-tier="">
    <div class="tier-library-head"><div><h3 id="tier-library-title">Unranked Pokémon</h3><p data-total></p></div><label class="tier-search">Search the roster<input type="search" data-search placeholder="Name or Dex number" maxlength="100" autocomplete="off"></label></div>
-   <label class="tier-base-toggle"><input type="checkbox" role="switch" data-show-base aria-describedby="tier-base-help" checked><span class="tier-switch" aria-hidden="true"></span><span>Show base evolutions</span></label>
+   <div class="tier-roster-filters">
+    <label class="tier-base-toggle"><input type="checkbox" role="switch" data-show-base aria-describedby="tier-base-help" checked><span class="tier-switch" aria-hidden="true"></span><span>Show base evolutions</span></label>
+    <label class="tier-base-toggle"><input type="checkbox" role="switch" data-show-mega aria-describedby="tier-mega-help" checked><span class="tier-switch" aria-hidden="true"></span><span>Show Mega Evolutions</span></label>
+   </div>
    <span class="tier-sr" id="tier-base-help">Off hides first-stage Pokémon that can evolve from the unranked roster. Standalone Pokémon and existing rankings stay visible.</span>
+   <span class="tier-sr" id="tier-mega-help">Off hides Mega Evolutions from the unranked roster. Existing rankings stay visible.</span>
    <div class="tier-pool" data-pool></div>
    <nav class="tier-pages" aria-label="Pokémon result pages"><button class="tier-button" type="button" data-prev>‹ Prev</button><span data-page></span><button class="tier-button" type="button" data-next>Next ›</button></nav>
   </section>
@@ -96,15 +120,16 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
  </div><span class="tier-sr" data-status role="status" aria-live="polite"></span>`;
  document.body.append(dialog);
  const $=s=>dialog.querySelector(s);
- const categorySelect=$('[data-category]'),baseToggle=$('[data-show-base]'),search=$('[data-search]'),pool=$('[data-pool]'),boardEl=$('[data-board]'),picker=$('[data-selection]'),scroll=$('.tier-scroll'),library=$('.tier-library');
+ const categorySelect=$('[data-category]'),baseToggle=$('[data-show-base]'),megaToggle=$('[data-show-mega]'),search=$('[data-search]'),pool=$('[data-pool]'),boardEl=$('[data-board]'),picker=$('[data-selection]'),scroll=$('.tier-scroll'),library=$('.tier-library');
  let mon=new Map(),categories=[],category=defaultCategory,index,board=emptyBoard(),page=0,selection='',dragging='',rowsById=new Map(),persisted=true,focusSource=null,exporting=false;
- let history=[],inMemory=new Map(),histories=new Map();
- try{baseToggle.checked=localStorage.getItem(baseVisibilityKey)!=='0';}catch{}
+ let history=[],inMemory=new Map(),histories=new Map(),roster=[];
+ try{baseToggle.checked=localStorage.getItem(baseVisibilityKey)!=='0';megaToggle.checked=localStorage.getItem(megaVisibilityKey)!=='0';}catch{}
  const categoryInfo=()=>categories.find(c=>c.key===category);
  const say=message=>{$('[data-status]').textContent=message;};
+ const visibleInPool=p=>Boolean(p)&&(baseToggle.checked||!isBaseEvolution(p))&&(megaToggle.checked||!p.isMegaForm);
  const button=(id,rank)=>{
-  const p=mon.get(id),name=p.name;
-  return '<button class="tier-tile" type="button" draggable="true" data-mon="'+safe(id)+'" title="'+safe(p.rarity?name+' · '+p.rarity:name)+'" aria-label="'+safe(name+(rank?', Tier '+rank:''))+'" aria-pressed="'+(selection===id)+'"><img data-portrait="'+safe(id)+'" style="--tier-rarity:'+rarityBorder(p)+'" src="'+safe(portrait(id))+'" alt="" width="44" height="44" draggable="false"><span>'+safe(name)+'</span></button>';
+  const p=mon.get(id),name=p.name,imageId=p.imageId??id,src=portrait(imageId,p.portrait);
+  return '<button class="tier-tile" type="button" draggable="true" data-mon="'+safe(id)+'" title="'+safe(p.rarity?name+' · '+p.rarity:name)+'" aria-label="'+safe(name+(rank?', Tier '+rank:''))+'" aria-pressed="'+(selection===id)+'"><img'+(src==='./mark.svg'?' data-portrait="'+safe(imageId)+'"':'')+' style="--tier-rarity:'+rarityBorder(p)+'" src="'+safe(src)+'" alt="" width="44" height="44" draggable="false"><span>'+safe(name)+'</span></button>';
  };
  function renderBoard(){
   rowsById=new Map(labels.flatMap(t=>board[t].map(id=>[id,t])));
@@ -112,12 +137,12 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
  }
  function renderPool(){
   const q=compileDexQuery(search.value);
-  const results=[...mon.values()].filter(p=>!rowsById.has(p.id)&&(baseToggle.checked||!isBaseEvolution(p))).map(p=>[p,scoreDex(index.get(p.id),q)]).filter(([,score])=>score>=0);
+  const results=[...mon.values()].filter(p=>!rowsById.has(p.id)&&visibleInPool(p)).map(p=>[p,scoreDex(index.get(p.id),q)]).filter(([,score])=>score>=0);
   if(q.q)results.sort((a,b)=>b[1]-a[1]);
   const pages=Math.max(1,Math.ceil(results.length/pageSize));
   page=Math.min(page,pages-1);
   pool.innerHTML=results.slice(page*pageSize,(page+1)*pageSize).map(([p])=>button(p.id,'')).join('')||
-   '<p class="tier-empty">'+(q.q?'No unranked Pokémon match this search.':baseToggle.checked?'No unranked Pokémon left.':'No unranked Pokémon with this filter.')+'</p>';
+   '<p class="tier-empty">'+(category===megaCategory&&!megaToggle.checked?'Turn on Show Mega Evolutions to see unranked Megas.':q.q?'No unranked Pokémon match this search.':baseToggle.checked&&megaToggle.checked?'No unranked Pokémon left.':'No unranked Pokémon with these filters.')+'</p>';
   $('[data-total]').textContent=results.length+' '+(q.q?'matches': 'left to rank');
   $('[data-count]').textContent=rowsById.size+' / '+mon.size+' ranked';
   $('[data-page]').textContent=(page+1)+' / '+pages;
@@ -217,13 +242,14 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
   }
  });
  search.addEventListener('input',()=>{page=0;renderPool();});
- baseToggle.addEventListener('change',()=>{
-  const show=baseToggle.checked;
-  if(!show&&selection&&!rowsById.has(selection)&&isBaseEvolution(mon.get(selection)))selection='';
-  try{localStorage.setItem(baseVisibilityKey,show?'1':'0');}catch{}
-  page=0;renderPool();renderSelection();
-  say(show?'Base evolutions shown in the roster.':'Base evolutions hidden in the roster.');
- });
+ for(const [toggle,key,label] of [[baseToggle,baseVisibilityKey,'Base evolutions'],[megaToggle,megaVisibilityKey,'Mega Evolutions']]){
+  toggle.addEventListener('change',()=>{
+   if(selection&&!rowsById.has(selection)&&!visibleInPool(mon.get(selection)))selection='';
+   try{localStorage.setItem(key,toggle.checked?'1':'0');}catch{}
+   page=0;renderPool();renderSelection();
+   say(label+(toggle.checked?' shown':' hidden')+' in the roster.');
+  });
+ }
  dialog.addEventListener('cancel',e=>{
   if(!selection)return;
   e.preventDefault();
@@ -233,7 +259,7 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
  function loadCategory(key,catalog){
   category=categories.some(c=>c.key===key)?key:defaultCategory;
   categorySelect.value=category;
-  const info=categoryInfo(),matches=catalog.species.map(p=>({...p,id:String(p.id),key:String(p.id)})).filter(info.matches);
+  const info=categoryInfo(),matches=roster.filter(info.matches);
   mon=new Map(matches.map(p=>[p.id,p]));
   index=indexDex(catalog,matches);
   const previous=inMemory.get(category)??record(readStorage(storageKey).boards)[category]??
@@ -253,9 +279,10 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
  function open(){
   const catalog=getCatalog();if(!catalog?.species?.length||dialog.open)return;
   if(catalog!==catalogSource){histories=new Map();catalogSource=catalog;}
-  categories=categoriesFor(catalog.species);
+  roster=buildTierRoster(catalog.species);
+  categories=categoriesFor(roster);
   const option=c=>'<option value="'+safe(c.key)+'">'+safe(c.name)+'</option>';
-  categorySelect.innerHTML=option(categories[0])+['Rarity','Region of origin'].map(group=>{
+  categorySelect.innerHTML=categories.filter(c=>!c.group).map(option).join('')+['Rarity','Region of origin'].map(group=>{
    const entries=categories.filter(c=>c.group===group);
    return entries.length?'<optgroup label="'+group+'">'+entries.map(option).join('')+'</optgroup>':'';
   }).join('');
@@ -282,7 +309,7 @@ async function downloadBoard(board,mon,portrait,categoryName){
  const ctx=canvas.getContext('2d');ctx.fillStyle='#191919';ctx.fillRect(0,0,canvas.width,canvas.height);
  ctx.fillStyle='#fff';ctx.font='bold 23px system-ui';ctx.textBaseline='middle';ctx.fillText('ClashLab · '+categoryName+' Tier List',16,top/2,canvas.width-32);
  const sprites=new Map(await Promise.all(rows.flatMap(r=>r.ids).map(async id=>{
-  const src=portrait(id);
+  const p=mon.get(id),src=portrait(p.imageId??id,p.portrait);
   if(src==='./mark.svg')return [id,null];
   const img=new Image();img.src=src;
   try{await img.decode();return [id,img];}catch{return [id,null];}

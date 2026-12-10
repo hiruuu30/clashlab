@@ -82,7 +82,7 @@ body:has(.tier-maker[open]){overflow:hidden}
 @media(max-width:760px){
  .tier-category-bar{padding:4px 8px}
  .tier-category{gap:5px}
- .tier-category select{font-size:16px;width:min(38vw,170px)}
+ .tier-category select{font-size:16px;width:min(47vw,190px)}
  .tier-category-bar p{font-size:11px}
 }
 
@@ -94,3 +94,6 @@ body:has(.tier-maker[open]){overflow:hidden}
 .tier-base-toggle input:checked+.tier-switch{background:#ffdf7f;border-color:#ffdf7f}
 .tier-base-toggle input:checked+.tier-switch::after{transform:translateX(16px);background:#282312}
 .tier-base-toggle input:focus-visible+.tier-switch{outline:2px solid #cee7ff;outline-offset:2px}
+
+.tier-roster-filters{display:flex;flex-wrap:wrap;gap:0 14px}
+@media(max-width:460px){.tier-roster-filters{gap:0 8px}.tier-roster-filters .tier-base-toggle{gap:5px;font-size:11px}}
