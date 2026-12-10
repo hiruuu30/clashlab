@@ -1,3 +1,4 @@
+import {mountTierMaker} from './tier-maker.mjs?v=1';
 import {mountDex} from './clashdex.js?v=20261208-dex1';
 const $ = id => document.getElementById(id);
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -47,6 +48,9 @@ function requestPortraits() {
     .filter(id=>!window.PORTRAITS?.[id] && !portraitRequests.has(id));
   if(!ids.length)return;
   ids.forEach(id=>portraitRequests.add(id));
+  for(let i=0;i<ids.length;i+=64)loadPortraitBatch(ids.slice(i,i+64));
+}
+function loadPortraitBatch(ids) {
   const script=document.createElement('script');
   script.src='https://pokeclashleague.xyz/por.js?ids='+ids.map(encodeURIComponent).join(',');
   script.onload=()=>{
@@ -330,6 +334,7 @@ function handle(message) {
     $('release-open-dex').disabled=false;
     $('engine-status').className='engine-status ready';$('engine-status').lastChild.textContent=' Engine connected';
     renderTeams();show();
+    if(location.hash==='#tier-maker'&&!$('release-note').open)tierMaker.open();
   }
   if(message.type==='load-error'){
     $('release-open-dex').disabled=true;
@@ -558,10 +563,11 @@ $('editor-form').onsubmit=e=>{
 connect();
 
 const toolsBar=document.createElement('nav');toolsBar.className='lab-tools';toolsBar.setAttribute('aria-label','ClashLab tools');
-toolsBar.innerHTML='<button class="secondary dex-launch" id="dex-open" aria-label="Open ClashDex">ClashDex <span>Pokédex</span></button><details class="tool-menu"><summary>Analysis</summary><div class="tool-menu-content"><button class="secondary" id="team-rate-open">Team Rater</button><button class="secondary" id="team-inspect">Team analyzer</button><button class="secondary" id="compare-open">Compare Pokémon</button><button class="secondary" id="counter-open">Counter Finder</button><button class="secondary" id="rank-open">Rarity rankings</button><button class="secondary" id="smart-team-open">Smart Team Builder</button><button class="secondary" id="counter-team-open">Counter Team Builder</button><button class="secondary" id="build-open">Build Advisor</button></div></details><details class="tool-menu"><summary aria-label="Manage teams"><span class="desktop-menu-label">Manage teams</span><span class="mobile-menu-label">Teams</span></summary><div class="tool-menu-content"><button class="secondary" id="smart-team-manage">Smart Team Builder</button><button class="secondary" id="counter-team-manage">Counter Team Builder</button><button class="secondary" id="presets-open">Saved teams</button><button class="secondary" id="team-import">Import JSON</button><button class="secondary" id="team-export">Export JSON</button></div></details>';
+toolsBar.innerHTML='<button class="secondary dex-launch" id="dex-open" aria-label="Open ClashDex">ClashDex <span>Pokédex</span></button><button class="secondary tier-launch" id="tier-open" type="button" aria-haspopup="dialog">Tier Maker</button><details class="tool-menu"><summary>Analysis</summary><div class="tool-menu-content"><button class="secondary" id="team-rate-open">Team Rater</button><button class="secondary" id="team-inspect">Team analyzer</button><button class="secondary" id="compare-open">Compare Pokémon</button><button class="secondary" id="counter-open">Counter Finder</button><button class="secondary" id="rank-open">Rarity rankings</button><button class="secondary" id="smart-team-open">Smart Team Builder</button><button class="secondary" id="counter-team-open">Counter Team Builder</button><button class="secondary" id="build-open">Build Advisor</button></div></details><details class="tool-menu"><summary aria-label="Manage teams"><span class="desktop-menu-label">Manage teams</span><span class="mobile-menu-label">Teams</span></summary><div class="tool-menu-content"><button class="secondary" id="smart-team-manage">Smart Team Builder</button><button class="secondary" id="counter-team-manage">Counter Team Builder</button><button class="secondary" id="presets-open">Saved teams</button><button class="secondary" id="team-import">Import JSON</button><button class="secondary" id="team-export">Export JSON</button></div></details>';
 toolsBar.addEventListener('click',e=>{if(e.target.closest('button'))for(const d of toolsBar.querySelectorAll('details'))d.open=false;});
 toolsBar.addEventListener('toggle',e=>{if(e.target.tagName==='DETAILS'&&e.target.open)for(const d of toolsBar.querySelectorAll('details'))if(d!==e.target)d.open=false;},true);
 document.querySelector('.setup').before(toolsBar);
+const tierMaker=mountTierMaker({opener:$('tier-open'),getCatalog:()=>catalog,portrait,requestPortraits});
 const clashDex=mountDex({
  getCatalog:()=>catalog,getTeams:()=>config.teams,getMode:()=>config.mode,portrait,requestPortraits,tmEffect,requestDex,
  canEdit:()=>Boolean(catalog&&!running&&!starting&&!bench),
@@ -593,7 +599,7 @@ $('release-open-dex').onclick=()=>{
  $('dex-open').focus({preventScroll:true});
  clashDex.open('Kyurem');
 };
-if(!releaseSeen)releaseNote.showModal();
+if(!releaseSeen&&location.hash!=='#tier-maker')releaseNote.showModal();
 $('team-export').onclick=()=>{if(!catalog)return;const url=URL.createObjectURL(new Blob([JSON.stringify(config,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='clashlab-team.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 $('team-import').onclick=()=>{if(!catalog||running||starting||bench)return;const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{try{const data=JSON.parse(await input.files[0].text());if(!Array.isArray(data.teams)||data.teams.length!==2||!data.teams.every(t=>Array.isArray(t)&&t.length<=6&&t.filter(Boolean).every(m=>species[m.id])))throw Error('Invalid team file');localStorage.setItem('clashlab-1',JSON.stringify(data));restore();$('rules').value=config.mode;$('seed').value=config.seed;persist();clearBattle();}catch(e){notify('Import failed: '+e.message);}};input.click();};
 function tmEffect(k,l){
