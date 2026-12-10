@@ -1,4 +1,4 @@
-import {mountTierMaker} from './tier-maker.mjs?v=2';
+import {mountTierMaker} from './tier-maker.mjs?v=3';
 import {mountDex} from './clashdex.js?v=20261208-dex1';
 const $ = id => document.getElementById(id);
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

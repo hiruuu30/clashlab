@@ -9,6 +9,7 @@ const emptyBoard=()=>Object.fromEntries(labels.map(t=>[t,[]]));
 const safe=(value)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const legacyKey='clashlab-tier-board-v1';
 const storageKey='clashlab-tier-categories-v2';
+const baseVisibilityKey='clashlab-tier-show-base-v1';
 const defaultCategory='all';
 const regions=[
  ['Kanto',1,151],['Johto',152,251],['Hoenn',252,386],['Sinnoh',387,493],
@@ -34,6 +35,13 @@ export function categoriesFor(entries){
    key:'region:'+name,name,group:'Region of origin',matches:p=>dexRegion(p.id)===name
   }))
  ];
+}
+export function isBaseEvolution(p){
+ return !p?.previous&&Array.isArray(p?.evolutions)&&p.evolutions.some(e=>Boolean(e?.to));
+}
+export function rarityBorder(p){
+ const color=p?.rarityColor;
+ return typeof color==='string'&&/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color)?color:'#777';
 }
 const record=value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{};
 function readStorage(key){
@@ -77,6 +85,8 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
   <div class="tier-board" data-board aria-label="Pokémon tier board"></div>
   <section class="tier-library" aria-labelledby="tier-library-title" data-tier="">
    <div class="tier-library-head"><div><h3 id="tier-library-title">Unranked Pokémon</h3><p data-total></p></div><label class="tier-search">Search the roster<input type="search" data-search placeholder="Name or Dex number" maxlength="100" autocomplete="off"></label></div>
+   <label class="tier-base-toggle"><input type="checkbox" role="switch" data-show-base aria-describedby="tier-base-help" checked><span class="tier-switch" aria-hidden="true"></span><span>Show base evolutions</span></label>
+   <span class="tier-sr" id="tier-base-help">Off hides first-stage Pokémon that can evolve from the unranked roster. Standalone Pokémon and existing rankings stay visible.</span>
    <div class="tier-pool" data-pool></div>
    <nav class="tier-pages" aria-label="Pokémon result pages"><button class="tier-button" type="button" data-prev>‹ Prev</button><span data-page></span><button class="tier-button" type="button" data-next>Next ›</button></nav>
   </section>
@@ -86,14 +96,15 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
  </div><span class="tier-sr" data-status role="status" aria-live="polite"></span>`;
  document.body.append(dialog);
  const $=s=>dialog.querySelector(s);
- const categorySelect=$('[data-category]'),search=$('[data-search]'),pool=$('[data-pool]'),boardEl=$('[data-board]'),picker=$('[data-selection]'),scroll=$('.tier-scroll'),library=$('.tier-library');
+ const categorySelect=$('[data-category]'),baseToggle=$('[data-show-base]'),search=$('[data-search]'),pool=$('[data-pool]'),boardEl=$('[data-board]'),picker=$('[data-selection]'),scroll=$('.tier-scroll'),library=$('.tier-library');
  let mon=new Map(),categories=[],category=defaultCategory,index,board=emptyBoard(),page=0,selection='',dragging='',rowsById=new Map(),persisted=true,focusSource=null,exporting=false;
  let history=[],inMemory=new Map(),histories=new Map();
+ try{baseToggle.checked=localStorage.getItem(baseVisibilityKey)!=='0';}catch{}
  const categoryInfo=()=>categories.find(c=>c.key===category);
  const say=message=>{$('[data-status]').textContent=message;};
  const button=(id,rank)=>{
-  const name=mon.get(id).name;
-  return '<button class="tier-tile" type="button" draggable="true" data-mon="'+safe(id)+'" title="'+safe(name)+'" aria-label="'+safe(name+(rank?', Tier '+rank:''))+'" aria-pressed="'+(selection===id)+'"><img data-portrait="'+safe(id)+'" src="'+safe(portrait(id))+'" alt="" width="44" height="44" draggable="false"><span>'+safe(name)+'</span></button>';
+  const p=mon.get(id),name=p.name;
+  return '<button class="tier-tile" type="button" draggable="true" data-mon="'+safe(id)+'" title="'+safe(p.rarity?name+' · '+p.rarity:name)+'" aria-label="'+safe(name+(rank?', Tier '+rank:''))+'" aria-pressed="'+(selection===id)+'"><img data-portrait="'+safe(id)+'" style="--tier-rarity:'+rarityBorder(p)+'" src="'+safe(portrait(id))+'" alt="" width="44" height="44" draggable="false"><span>'+safe(name)+'</span></button>';
  };
  function renderBoard(){
   rowsById=new Map(labels.flatMap(t=>board[t].map(id=>[id,t])));
@@ -101,12 +112,12 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
  }
  function renderPool(){
   const q=compileDexQuery(search.value);
-  const results=[...mon.values()].filter(p=>!rowsById.has(p.id)).map(p=>[p,scoreDex(index.get(p.id),q)]).filter(([,score])=>score>=0);
+  const results=[...mon.values()].filter(p=>!rowsById.has(p.id)&&(baseToggle.checked||!isBaseEvolution(p))).map(p=>[p,scoreDex(index.get(p.id),q)]).filter(([,score])=>score>=0);
   if(q.q)results.sort((a,b)=>b[1]-a[1]);
   const pages=Math.max(1,Math.ceil(results.length/pageSize));
   page=Math.min(page,pages-1);
   pool.innerHTML=results.slice(page*pageSize,(page+1)*pageSize).map(([p])=>button(p.id,'')).join('')||
-   '<p class="tier-empty">'+(q.q?'No unranked Pokémon match this search.':'No unranked Pokémon left.')+'</p>';
+   '<p class="tier-empty">'+(q.q?'No unranked Pokémon match this search.':baseToggle.checked?'No unranked Pokémon left.':'No unranked Pokémon with this filter.')+'</p>';
   $('[data-total]').textContent=results.length+' '+(q.q?'matches': 'left to rank');
   $('[data-count]').textContent=rowsById.size+' / '+mon.size+' ranked';
   $('[data-page]').textContent=(page+1)+' / '+pages;
@@ -206,6 +217,13 @@ export function mountTierMaker({opener,getCatalog,portrait,requestPortraits}){
   }
  });
  search.addEventListener('input',()=>{page=0;renderPool();});
+ baseToggle.addEventListener('change',()=>{
+  const show=baseToggle.checked;
+  if(!show&&selection&&!rowsById.has(selection)&&isBaseEvolution(mon.get(selection)))selection='';
+  try{localStorage.setItem(baseVisibilityKey,show?'1':'0');}catch{}
+  page=0;renderPool();renderSelection();
+  say(show?'Base evolutions shown in the roster.':'Base evolutions hidden in the roster.');
+ });
  dialog.addEventListener('cancel',e=>{
   if(!selection)return;
   e.preventDefault();
@@ -277,9 +295,11 @@ async function downloadBoard(board,mon,portrait,categoryName){
   ids.forEach((id,i)=>{
    const x=label+i%columns*tile,dy=y+Math.floor(i/columns)*tile;
    ctx.fillStyle='#303030';ctx.fillRect(x,dy,tile-2,tile-2);
-   const img=sprites.get(id);
-   if(img){const scale=43/Math.max(img.naturalHeight,img.naturalWidth);const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
-    ctx.imageSmoothingEnabled=false;ctx.drawImage(img,x+(tile-w)/2,dy+24-h/2,w,h);}
+   const img=sprites.get(id),frame=44;
+   if(img){const scale=38/Math.max(img.naturalHeight,img.naturalWidth);const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+    ctx.imageSmoothingEnabled=false;ctx.drawImage(img,x+(tile-w)/2,dy+25-h/2,w,h);}
+   ctx.strokeStyle=rarityBorder(mon.get(id));ctx.lineWidth=2;
+   ctx.strokeRect(x+(tile-frame)/2,dy+25-frame/2,frame,frame);
    ctx.fillStyle='#fff';ctx.font='10px system-ui';ctx.fillText(mon.get(id).name,x+tile/2,dy+55,tile-5);
   });
   y+=height;

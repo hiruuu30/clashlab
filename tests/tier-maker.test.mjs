@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cleanBoard,moveTile,dexRegion,categoriesFor} from '../tier-maker.mjs';
+import {cleanBoard,moveTile,dexRegion,categoriesFor,isBaseEvolution,rarityBorder} from '../tier-maker.mjs';
 
 const roster=new Map(['garchomp','black-kyurem','white-kyurem','mamoswine'].map(id=>[id,true]));
 test('restores only valid and unique saved Pokémon',()=>{
@@ -44,4 +44,19 @@ test('National Dex crossover and special IDs do not leak across categories',()=>
  for(const [id,name] of [[151,'Kanto'],[152,'Johto'],[251,'Johto'],[252,'Hoenn'],
   [807,'Alola'],[808,''],[809,''],[810,'Galar'],[898,'Galar'],[899,'Hisui'],[905,'Hisui'],[906,'Paldea'],
   ['custom_0150',''],['2001',''],['0000','']])assert.equal(dexRegion(id),name);
+});
+
+test('base filter only matches first-stage Pokémon with an evolution',()=>{
+ assert.equal(isBaseEvolution({previous:null,evolutions:[{to:'0002'}]}),true);
+ assert.equal(isBaseEvolution({previous:'0001',evolutions:[{to:'0003'}]}),false);
+ assert.equal(isBaseEvolution({previous:'0002',evolutions:[]}),false);
+ assert.equal(isBaseEvolution({previous:null,evolutions:[]}),false);
+ assert.equal(isBaseEvolution({previous:null,evolutions:[{}]}),false);
+ assert.equal(isBaseEvolution(null),false);
+});
+test('portrait borders use validated game rarity colors',()=>{
+ assert.equal(rarityBorder({rarityColor:'#ffcb05'}),'#ffcb05');
+ assert.equal(rarityBorder({rarityColor:'#ABC'}),'#ABC');
+ assert.equal(rarityBorder({rarityColor:'#b57bff; color:red'}),'#777');
+ assert.equal(rarityBorder(null),'#777');
 });
