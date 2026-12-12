@@ -56,6 +56,7 @@ function createView() {
 }
 
 try {
+  await import(new URL("./vendor/pokeclash/engine-20261212-ebcb592b.js", location.href));
   await Promise.allSettled([
     document.fonts.load('20px "Press Start 2P"'),
     document.fonts.load('16px "VT323"')

@@ -375,7 +375,7 @@ function handle(message) {
 }
 function connect() {
   workers?.terminate();
-  workers=new Worker('./battle-worker.js?v=20261212');
+  workers=new Worker('./battle-worker.js?v=20261212-pin1');
   workers.onmessage=({data})=>handle(data);
   workers.onerror=()=>handle({type:catalog?'error':'load-error',message:'The battle worker stopped unexpectedly. Reload to reconnect.'});
 }

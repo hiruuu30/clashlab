@@ -2,7 +2,7 @@
 self.window = self;
 self.PKC_PVP = true;
 const upstream = 'https://pokeclashleague.xyz/';
-const scripts = ['dex.js', 'evo.js', 'learn.js', 'mega.js', 'forms.js', 'data.js', 'engine.js', 'fusion.js', 'econ-core.js'];
+const scripts = ['dex.js', 'evo.js', 'learn.js', 'mega.js', 'forms.js', 'data.js'];
 const skills = {sd:'Swords Dance', id:'Iron Defense', ag:'Agility', fe:'Focus Energy', dt:'Double Team', gd:'Drain Punch', ch:'Charge', rc:'Recover', pr:'Protect', en:'Endure', gi:'Giga Impact'};
 const send = (type, data = {}) => postMessage({type, ...data});
 let runtime;
@@ -11,6 +11,8 @@ let batch;
 
 function bootstrap() {
   importScripts(...scripts.map(script => upstream + script + '?clashlab=20261212'));
+  importScripts('./vendor/pokeclash/engine-20261212-ebcb592b.js');
+  importScripts(upstream + 'fusion.js?clashlab=20261212', upstream + 'econ-core.js?clashlab=20261212');
   if (!self.GD?.SPECIES || typeof self.VE?.Battle !== 'function' || typeof self.EconCore !== 'function') throw Error('The upstream engine did not load.');
   importScripts('./battle-runtime.js?v=20261212');
   runtime = createBattleRuntime(self);

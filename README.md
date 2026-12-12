@@ -28,7 +28,7 @@ ClashDex includes the engine's held-item form records (Arceus plates, Genesect D
 
 ## December 12, 2026 engine refresh
 
-Animated battles and benchmarks load the December 12 cache-busted release directly from the official website. The verified engine SHA-256 is `ebcb592b7a006ec999e30bf898b236bcc785a9a35fdea13cf7ca180904c344a1`. The query version refreshes caches; it does not pin the upstream server to these bytes. This refresh includes Metronome streak resets, Charge meter gains, Quick Draw and Rocky Helmet fixes, and melee/ranged timing changes. ClashDex and local attack-rate estimates reflect the new cooldown multipliers.
+Animated battles and benchmarks both load the unmodified PokeClash League browser engine captured December 12 at 23:26 PHT from https://pokeclashleague.xyz/engine.js. The local snapshot pins the exact engine bytes (SHA-256: `ebcb592b7a006ec999e30bf898b236bcc785a9a35fdea13cf7ca180904c344a1`), even if the official server changes its copy. Game data and visual assets still load from the official website. This refresh includes Metronome streak resets, Charge meter gains, Quick Draw and Rocky Helmet fixes, and melee/ranged timing changes. ClashDex and local attack-rate estimates reflect the new cooldown multipliers.
 
 ## December 8, 2026 engine refresh
 
