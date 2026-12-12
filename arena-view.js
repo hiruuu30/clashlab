@@ -1,4 +1,4 @@
-import './battle-runtime.js?v=20261212';
+import './battle-runtime.js?v=20261212-sync2';
 
 function createView() {
   const canvas = document.getElementById('arena');
@@ -56,7 +56,7 @@ function createView() {
 }
 
 try {
-  await import(new URL("./vendor/pokeclash/engine-20261212-ebcb592b.js", location.href));
+  await import(new URL("./vendor/pokeclash/engine-20261212-a72eba51.js", location.href));
   await Promise.allSettled([
     document.fonts.load('20px "Press Start 2P"'),
     document.fonts.load('16px "VT323"')

@@ -1,5 +1,5 @@
 import {mountTierMaker} from './tier-maker.mjs?v=4';
-import {mountDex} from './clashdex.js?v=20261212';
+import {mountDex} from './clashdex.js?v=20261212-sync2';
 const $ = id => document.getElementById(id);
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const presets = [
@@ -375,7 +375,7 @@ function handle(message) {
 }
 function connect() {
   workers?.terminate();
-  workers=new Worker('./battle-worker.js?v=20261212-pin1');
+  workers=new Worker('./battle-worker.js?v=20261212-sync2');
   workers.onmessage=({data})=>handle(data);
   workers.onerror=()=>handle({type:catalog?'error':'load-error',message:'The battle worker stopped unexpectedly. Reload to reconnect.'});
 }
@@ -581,7 +581,7 @@ const clashDex=mountDex({
  }
 });
 $('dex-open').onclick=()=>clashDex.open();
-const releaseKey='clashlab-release-20261212-engine';
+const releaseKey='clashlab-release-20261212-rollback';
 const releaseNote=$('release-note');
 let releaseSeen=false;
 try{releaseSeen=localStorage.getItem(releaseKey)==='1';}catch{}

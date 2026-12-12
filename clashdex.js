@@ -21,7 +21,7 @@ export function metric(c,p,k){
  if(k==='resist')return Object.keys(c.types).filter(t=>eff(c,t,p.types)<1).length;
  if(k==='learn')return p.learn.filter(t=>t!==p.innate).length;
  if(k==='bulk')return Math.round(num(p.hp)*num(p.def));
- if(k==='pressure')return Math.round(num(p.atk)/Math.max(.1,(1.7-num(p.spd)*.008)*(p.ranged?1.5:1.25)));
+ if(k==='pressure')return Math.round(num(p.atk)/Math.max(.1,(1.7-num(p.spd)*.008)*(p.ranged?1.5:1)));
  if(k==='weak')return Object.keys(c.types).filter(t=>eff(c,t,p.types)>1).length;
  if(k.startsWith('base.'))return num(p.base?.[k.slice(5)]);
  return num(p[k]);

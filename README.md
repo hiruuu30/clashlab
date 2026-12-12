@@ -20,7 +20,7 @@ This is an independent simulator. See the [PokeClash League asset credits](https
 
 Open ClashDex to browse the live engine catalog. The scouting screen distinguishes original six-stat base values and BST from PokeClash's four converted battle stats (HP, ATK, DEF, SPD). A level preview shows unbuffed scaled stats; it excludes held items, TMs and ability modifiers. The list can rank original or combat stats separately, include Mega forms, and combine rarity, type, role, ability, TM, range, evolution stage, minimum stat and favorites filters. Profiles show actual engine type multipliers, ability ranks, move names, compatible TMs, item level bonuses and evolution links. Pin two entries to compare their stats. Roster replacement requires selecting an existing slot and confirming. Rankings are attribute rankings, not predicted battle results. Favorites remain in browser storage.
 
-ClashDex also offers visible melee/ranged tabs with contextual counts, sortable stat tables, quick scouting presets, two simultaneous stat thresholds, offensive and defensive type filters, and separate profile sections. Attack range follows the native species role (including Mega forms). The optional bulk index is HP × DEF; attack-rate index is ATK divided by the unmodified engine cooldown, including the melee 1.25× and ranged 1.5× multipliers. Neither index predicts actual DPS, survivability, or wins.
+ClashDex also offers visible melee/ranged tabs with contextual counts, sortable stat tables, quick scouting presets, two simultaneous stat thresholds, offensive and defensive type filters, and separate profile sections. Attack range follows the native species role (including Mega forms). The optional bulk index is HP × DEF; attack-rate index is ATK divided by the unmodified engine cooldown, including the ranged 1.5× multiplier. Neither index predicts actual DPS, survivability, or wins.
 
 ### Native build projection and held-item forms
 
@@ -28,7 +28,7 @@ ClashDex includes the engine's held-item form records (Arceus plates, Genesect D
 
 ## December 12, 2026 engine refresh
 
-Animated battles and benchmarks both load the unmodified PokeClash League browser engine captured December 12 at 23:26 PHT from https://pokeclashleague.xyz/engine.js. The local snapshot pins the exact engine bytes (SHA-256: `ebcb592b7a006ec999e30bf898b236bcc785a9a35fdea13cf7ca180904c344a1`), even if the official server changes its copy. Game data and visual assets still load from the official website. This refresh includes Metronome streak resets, Charge meter gains, Quick Draw and Rocky Helmet fixes, and melee/ranged timing changes. ClashDex and local attack-rate estimates reflect the new cooldown multipliers.
+Animated battles and benchmarks both load the unmodified PokeClash League browser engine captured December 12 at 23:47 PHT from https://pokeclashleague.xyz/engine.js. The local snapshot pins the exact engine bytes (SHA-256: `a72eba5168a61b3b108abbdc683e858370e5056869848f5a6eb840b2c30cc8fc`), even if the official server changes its copy. Game data and visual assets still load from the official website. This refresh includes Metronome streak resets, Charge meter gains, Quick Draw and Rocky Helmet fixes, and the ranged Mega fix. The live game rolled back the melee timing experiment, restoring the original cooldown and a fixed 0.5-second base step-back. ClashDex and local attack-rate estimates reflect that rollback.
 
 ## December 8, 2026 engine refresh
 
