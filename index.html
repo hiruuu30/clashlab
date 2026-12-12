@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Build teams and test real-time PvP matchups with the PokeClash League battle engine.">
 <link rel="icon" href="./mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=20261208-dex2">
+<link rel="stylesheet" href="./style.css?v=20261212-release">
 <link rel="stylesheet" href="./support.css?v=20261208">
 <link rel="stylesheet" href="./tier-maker.css?v=4">
 <script defer src="https://pokeclashleague.xyz/ui.js"></script>
@@ -21,11 +21,21 @@
     <div><h1>Battle simulator</h1><p>Build your six, test matchups, and see what changes the fight.</p></div>
     <div class="engine-status" id="engine-status" role="status"><span></span> Loading battle engine</div>
   </div>
-  <dialog id="release-note" class="release-note" aria-labelledby="release-title" aria-describedby="release-description">
+  <dialog id="release-note" class="release-note" aria-labelledby="release-title" aria-describedby="release-description kyurem-description">
     <div class="release-copy">
       <span class="release-tag">WHAT’S NEW</span>
       <h2 id="release-title">Battle engine updated</h2>
-      <p id="release-description">Black Kyurem and White Kyurem are now in ClashDex. Search by name, Dex number, ability, or TM.</p>
+      <p id="release-description">December 12 battle-engine changelog</p>
+      <ul class="release-changes">
+        <li><strong>Metronome:</strong> A dodge, guard, or blocked hit resets the streak.</li>
+        <li><strong>Charge:</strong> The special meter fills faster, both over time and on basic hits.</li>
+        <li><strong>Attack timing:</strong> Melee fighters step back for less time; Mega forms that switch to ranged no longer get stuck retreating.</li>
+        <li><strong>Item fixes:</strong> Air Balloon no longer spends Quick Draw. Rocky Helmet can trigger on a knockout. Overkill no longer inflates healing or meter gain.</li>
+      </ul>
+      <section class="release-previous" aria-labelledby="kyurem-release-title">
+        <h3 id="kyurem-release-title">New in ClashDex</h3>
+        <p id="kyurem-description">Black Kyurem and White Kyurem are now in ClashDex. Search by name, Dex number, ability, or TM.</p>
+      </section>
     </div>
     <div class="release-actions">
       <button type="button" class="primary" id="release-open-dex" disabled>Find Kyurem</button>
@@ -50,7 +60,7 @@
       <aside id="team-a" class="team team-a"></aside>
       <section class="match" aria-label="Battlefield">
         <div class="field">
-          <iframe id="arena-frame" title="Animated PokeClash League battlefield" src="./arena-view.html?v=20261208" tabindex="-1"></iframe>
+          <iframe id="arena-frame" title="Animated PokeClash League battlefield" src="./arena-view.html?v=20261212" tabindex="-1"></iframe>
           <output id="countdown" class="countdown" aria-label="Battle countdown" hidden></output>
           <div id="knockout" class="knockout" hidden aria-hidden="true"></div>
           <section id="battle-result" class="battle-result" aria-labelledby="battle-winner" hidden>
@@ -121,6 +131,6 @@
   <p class="coffee-note">Send SOL on Solana only. Verify the recipient before confirming in your wallet. No wallet connection is required by ClashLab.</p>
 </dialog>
 <script defer src="./support.js?v=20261208"></script>
-<script type="module" src="./app.js?v=20261210-tier4"></script>
+<script type="module" src="./app.js?v=20261212-engine"></script>
 </body>
 </html>

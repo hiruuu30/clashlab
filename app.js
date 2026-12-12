@@ -1,5 +1,5 @@
 import {mountTierMaker} from './tier-maker.mjs?v=4';
-import {mountDex} from './clashdex.js?v=20261208-dex1';
+import {mountDex} from './clashdex.js?v=20261212';
 const $ = id => document.getElementById(id);
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const presets = [
@@ -375,7 +375,7 @@ function handle(message) {
 }
 function connect() {
   workers?.terminate();
-  workers=new Worker('./battle-worker.js?v=20261208');
+  workers=new Worker('./battle-worker.js?v=20261212');
   workers.onmessage=({data})=>handle(data);
   workers.onerror=()=>handle({type:catalog?'error':'load-error',message:'The battle worker stopped unexpectedly. Reload to reconnect.'});
 }
@@ -581,7 +581,7 @@ const clashDex=mountDex({
  }
 });
 $('dex-open').onclick=()=>clashDex.open();
-const releaseKey='clashlab-release-20261208-dex2';
+const releaseKey='clashlab-release-20261212-engine';
 const releaseNote=$('release-note');
 let releaseSeen=false;
 try{releaseSeen=localStorage.getItem(releaseKey)==='1';}catch{}
@@ -604,7 +604,7 @@ $('team-export').onclick=()=>{if(!catalog)return;const url=URL.createObjectURL(n
 $('team-import').onclick=()=>{if(!catalog||running||starting||bench)return;const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{try{const data=JSON.parse(await input.files[0].text());if(!Array.isArray(data.teams)||data.teams.length!==2||!data.teams.every(t=>Array.isArray(t)&&t.length<=6&&t.filter(Boolean).every(m=>species[m.id])))throw Error('Invalid team file');localStorage.setItem('clashlab-1',JSON.stringify(data));restore();$('rules').value=config.mode;$('seed').value=config.seed;persist();clearBattle();}catch(e){notify('Import failed: '+e.message);}};input.click();};
 function tmEffect(k,l){
  const i=Math.max(0,Math.min(2,l-1)),p=arr=>arr[i];
- const effects={sd:'+'+p([12,18,25])+'% attack',id:'+'+p([12,18,25])+'% defense',ag:'+'+p([15,22,30])+'% attack cooldown speed',fe:'+'+p([6,10,15])+' percentage points critical chance',dt:'+'+p([5,8,12])+' percentage points dodge chance (halved for specials)',gd:'Heal '+p([8,12,16])+'% of damage dealt',ch:'+'+p([15,25,35])+'% timed special cooldown speed; does not accelerate PvP meter in audited engine',rc:'Below 30% HP: heal '+p([25,35,45])+'% max HP once',pr:'Block '+(i+1)+' hit(s)',en:'Survive lethal hit once at 1 HP'+(i?' and heal '+p([0,10,20])+'% max HP':''),gi:'+'+p([20,30,40])+'% special attack multiplier'};
+ const effects={sd:'+'+p([12,18,25])+'% attack',id:'+'+p([12,18,25])+'% defense',ag:'+'+p([15,22,30])+'% attack cooldown speed',fe:'+'+p([6,10,15])+' percentage points critical chance',dt:'+'+p([5,8,12])+' percentage points dodge chance (halved for specials)',gd:'Heal '+p([8,12,16])+'% of damage dealt',ch:'+'+p([15,25,35])+'% bonus to passive PvP meter gain and meter earned on basic hits',rc:'Below 30% HP: heal '+p([25,35,45])+'% max HP once',pr:'Block '+(i+1)+' hit(s)',en:'Survive lethal hit once at 1 HP'+(i?' and heal '+p([0,10,20])+'% max HP':''),gi:'+'+p([20,30,40])+'% special attack multiplier'};
  return effects[k]||'Effect unavailable';
 }
 function updateEquipmentHints(){

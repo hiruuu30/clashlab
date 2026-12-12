@@ -1,4 +1,4 @@
-import './battle-runtime.js?v=20261208';
+import './battle-runtime.js?v=20261212';
 
 function createView() {
   const canvas = document.getElementById('arena');

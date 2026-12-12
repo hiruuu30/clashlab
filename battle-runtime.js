@@ -85,7 +85,7 @@ function createBattleRuntime({GD, VE, EconCore}) {
     const hit=hitEstimate(g,u,f);
     const h=u.hb||{};
     const speed=(1+ability(u,'troca',[.12,.18,.24])+rank(g,u,'ag',[0,.15,.22,.3]))*(h.spd||1);
-    const cd=Math.max(.35,(1.7-u.spd*.008)*(u.ranged?1.5:1)/Math.max(.2,speed));
+    const cd=Math.max(.35,(1.7-u.spd*.008)*(u.ranged?1.5:1.25)/Math.max(.2,speed));
     return hit.mean/Math.max(u.ranged?.85:1.05,cd+(u.ranged?.22:.65));
   }
   function durability(g,u,foe,incoming) {

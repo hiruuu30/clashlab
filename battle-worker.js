@@ -10,9 +10,9 @@ const loadedTimings = new Set();
 let batch;
 
 function bootstrap() {
-  importScripts(...scripts.map(script => upstream + script + '?clashlab=20261208'));
+  importScripts(...scripts.map(script => upstream + script + '?clashlab=20261212'));
   if (!self.GD?.SPECIES || typeof self.VE?.Battle !== 'function' || typeof self.EconCore !== 'function') throw Error('The upstream engine did not load.');
-  importScripts('./battle-runtime.js?v=20261208');
+  importScripts('./battle-runtime.js?v=20261212');
   runtime = createBattleRuntime(self);
   const {core,modes} = runtime;
   self.SPRITE_T = {};
@@ -62,21 +62,22 @@ function dexPreview(q) {
  if(mega)game.megaEvo(0);
  u.hp=Math.max(1,Math.round(u.max*integer(q.hpPct,1,100)/100));
  if(hb?.wp&&q.weaknessPolicy)u.wpMul=hb.wp;
- const skill=k=>game.skl(u,k),cooldown=(1.7-u.spd*.008)*(u.ranged?1.5:1),speedMul=(1+(u.ab==='troca'?[.12,.18,.24][abLv-1]:0)+[0,.15,.22,.3][skill('ag')])*(hb?.spd||1);
+ const skill=k=>game.skl(u,k),cooldown=(1.7-u.spd*.008)*(u.ranged?1.5:1.25),speedMul=(1+(u.ab==='troca'?[.12,.18,.24][abLv-1]:0)+[0,.15,.22,.3][skill('ag')])*(hb?.spd||1);
  const crit=.06+(u.ab==='certeiro'?[.12,.18,.24][abLv-1]:0)+[0,.06,.10,.15][skill('fe')]+(hb?.crit||0)/100;
  const dodge=(t==='defensivo'?.08:0)+(u.ab==='esquiva'?[.12,.17,.22][abLv-1]:0)+[0,.05,.08,.12][skill('dt')]+(hb?.eva||0)/100;
  const same=integer(q.synergy,1,6),synergy=[0,0,0,.05,.08,.12,.15][same]+1;
  const basicPower=Math.max(20,Math.round(u.sp.atk*.55/5)*5);
  const specialPower=Math.round(basicPower*2.1/10)*10;
+ const animation=timingFor(q.id,u.ranged);
  const tags=it&&!q.rankFast?core.heldTags(it):[];
  return {effective,bonus,mode:mode.name,form:mega?u.sp.name:sp.name,types:u.types,specialType:hb?.mty||null,
    hp:u.max,currentHP:u.hp,atk:u.atk,def:u.def,spd:u.spd,attack:game.atkOf(u),defense:game.defOf(u),megaMultiplier:u.megaMul||1,
    damageTaken:(hb?.taken||1)*(u.ab==='pele'?1-[.10,.15,.20][abLv-1]:1),rangedDamageTaken:hb?.vsR||1,ranged:u.ranged,abilityKey:u.ab,abilityRank:abLv,
    firstHitAttack:game.atkOf(u)*(u.ab==='mira'?1+[.4,.55,.7][abLv-1]:1),
-   cooldown,cooldownAdjusted:cooldown/speedMul,recovery:u.ranged?0:.5,speedMul,crit:Math.min(1,crit),critMultiplier:u.ab==='certeiro'?1.8:1.5,dodge:Math.min(1,dodge),specialDodge:Math.min(1,dodge/2),
+   cooldown,cooldownAdjusted:cooldown/speedMul,recovery:meleeRecovery(u.ranged,cooldown,speedMul,hb?.spd,animation),speedMul,crit:Math.min(1,crit),critMultiplier:u.ab==='certeiro'?1.8:1.5,dodge:Math.min(1,dodge),specialDodge:Math.min(1,dodge/2),
    synergy,basicPower,specialPower,specialMultiplier:1.3*2.1*(u.ab==='explosao'?1+[.2,.35,.5][abLv-1]:1)*(1+[0,.2,.3,.4][skill('gi')]),
    item:it?def.n:null,tags,heldActive:!!hb,held:hb||null,skills:sk,read:game.read[0],ability:sp.abN,
-   animation:timingFor(q.id,u.ranged)};
+   animation};
 }
 
 /* Build optimizer: exhaustive distinct item effects for the objective; monotone TM bonuses. */
@@ -104,7 +105,7 @@ function withRankTms(base,tms){
  const v={...base,skills:[...base.skills,...tms.filter(t=>t.k)]},k=key=>tms.find(t=>t.k===key)?.lv||0;
  const sd=1+[0,.12,.18,.25][k('sd')],id=1+[0,.12,.18,.25][k('id')];
  v.attack*=sd;v.firstHitAttack*=sd;v.defense*=id;
- v.speedMul+=([0,.15,.22,.30][k('ag')])*(v.held?.spd||1);v.cooldownAdjusted=v.cooldown/v.speedMul;
+ v.speedMul+=([0,.15,.22,.30][k('ag')])*(v.held?.spd||1);v.cooldownAdjusted=v.cooldown/v.speedMul;v.recovery=meleeRecovery(v.ranged,v.cooldown,v.speedMul,v.held?.spd,v.animation);
  v.crit=Math.min(1,v.crit+[0,.06,.10,.15][k('fe')]);
  v.dodge=Math.min(1,v.dodge+[0,.05,.08,.12][k('dt')]);
  v.specialDodge=Math.min(1,v.specialDodge+[0,.05,.08,.12][k('dt')]/2);
@@ -485,9 +486,16 @@ function teamRate(q){
  return {empty:false,score,letter:score>=90?'S':score>=80?'A':score>=70?'B':score>=60?'C':score>=45?'D':'E',grades,rows:rows.map(({combat,ref,...r})=>({...r,pressure:round(r.pressure,2),bulk:round(r.bulk),cycle:round(r.cycle,3),attackGrade:round(r.attackGrade),bulkGrade:round(r.bulkGrade),referenceCount:ref.count})),issues,strengths,suggestions,targetTable,matchups,mode:mode.name,n,megaCount,ranged,defenders,speedsters,covered,uncovered:uncovered.length,lead:lead?.slot??null,tactic,opponentTactic,reference:'Median unheld, innate-only non-Mega peers of the same rarity, base level and ability rank, under the selected ruleset and tactics. Scores are an explainable heuristic, not a predicted win rate.'};
 }
 
+// Use remaining cooldown after the attack animation for the idealized retreat.
+function meleeRecovery(ranged,cooldown,speedMul,itemSpeed,animation) {
+ if(ranged)return 0;
+ const remaining=cooldown-(animation?.available?animation.seconds:.5)*speedMul/(itemSpeed||1);
+ return Math.min(.5,Math.max(.12,remaining*.35))/(itemSpeed||1);
+}
+
 function timingFor(id,ranged,load=false){
  const anim=ranged?'Shoot':'Attack';
- if(load&&!loadedTimings.has(id)){try{importScripts(upstream + 'sp/' + encodeURIComponent(id) + '.js?clashlab=20261208');if(self.SPRITE_T[id])loadedTimings.add(id);}catch{}}
+ if(load&&!loadedTimings.has(id)){try{importScripts(upstream + 'sp/' + encodeURIComponent(id) + '.js?clashlab=20261212');if(self.SPRITE_T[id])loadedTimings.add(id);}catch{}}
  const t=self.SPRITE_T?.[id],a=t&&(t[anim]||t.Idle);
  if(!a||!Array.isArray(a.d)||!a.d.length)return {available:false,anim};
  const frames=a.d.reduce((sum,v)=>sum+v,0);
@@ -499,7 +507,7 @@ function benchmark(config, job) {
   for (const id of new Set(config.teams.flat().filter(Boolean).map(slot => slot.id))) {
     if (loadedTimings.has(id)) continue;
     try {
-      importScripts(upstream + 'sp/' + encodeURIComponent(id) + '.js?clashlab=20261208');
+      importScripts(upstream + 'sp/' + encodeURIComponent(id) + '.js?clashlab=20261212');
       loadedTimings.add(id);
     } catch {
       // The game engine supplies default timings when a sheet is unavailable.
