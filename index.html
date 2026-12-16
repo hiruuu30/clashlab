@@ -28,7 +28,8 @@
       <p id="release-description">December 16 battle-engine sync</p>
       <ul class="release-changes">
         <li><strong>Assault Vest and Rocky Helmet:</strong> Effects follow how the hit was launched, even if the attacker Mega Evolves before it lands.</li>
-        <li><strong>Held-item forms:</strong> The battle renderer uses the corrected form lookup.</li>
+        <li><strong>Deoxys:</strong> Pick Normal, Attack, Defense, or Speed in the team editor. The held item slot is independent.</li>
+        <li><strong>Species and items:</strong> Genesect uses its updated ranged role. Mega Evolutions recalculate which held-item effects apply.</li>
         <li><strong>Live engine:</strong> Animated battles and benchmarks now load the official browser engine directly. The live Winter Safari snowball control is not part of the simulator.</li>
       </ul>
       <section class="release-previous" aria-labelledby="kyurem-release-title">
@@ -59,7 +60,7 @@
       <aside id="team-a" class="team team-a"></aside>
       <section class="match" aria-label="Battlefield">
         <div class="field">
-          <iframe id="arena-frame" title="Animated PokeClash League battlefield" src="./arena-view.html?v=20261216-live" tabindex="-1"></iframe>
+          <iframe id="arena-frame" title="Animated PokeClash League battlefield" src="./arena-view.html?v=20261216-forms" tabindex="-1"></iframe>
           <output id="countdown" class="countdown" aria-label="Battle countdown" hidden></output>
           <div id="knockout" class="knockout" hidden aria-hidden="true"></div>
           <section id="battle-result" class="battle-result" aria-labelledby="battle-winner" hidden>
@@ -107,6 +108,7 @@
       <label>Ability rank <select id="ability"><option value="1">I</option><option value="2">II</option><option value="3">III</option></select></label>
       <label>Held item <select id="item"></select></label>
       <label>Mega form <select id="mega"></select></label>
+      <label id="picked-form-label" hidden>Battle form <select id="picked-form"></select></label>
     </div>
     <p id="effective" class="hint" role="status"></p>
     <div class="form-grid editor-tms">
@@ -130,6 +132,6 @@
   <p class="coffee-note">Send SOL on Solana only. Verify the recipient before confirming in your wallet. No wallet connection is required by ClashLab.</p>
 </dialog>
 <script defer src="./support.js?v=20261208"></script>
-<script type="module" src="./app.js?v=20261216-live"></script>
+<script type="module" src="./app.js?v=20261216-forms"></script>
 </body>
 </html>

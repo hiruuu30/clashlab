@@ -14,7 +14,7 @@ function bootstrap() {
   importScripts(upstream + 'engine.js?clashlab=20261216');
   importScripts(upstream + 'fusion.js?clashlab=20261216', upstream + 'econ-core.js?clashlab=20261216');
   if (!self.GD?.SPECIES || typeof self.VE?.Battle !== 'function' || typeof self.EconCore !== 'function') throw Error('The upstream engine did not load.');
-  importScripts('./battle-runtime.js?v=20261216-live');
+  importScripts('./battle-runtime.js?v=20261216-forms');
   runtime = createBattleRuntime(self);
   const {core,modes} = runtime;
   self.SPRITE_T = {};
@@ -26,7 +26,7 @@ function bootstrap() {
   const movesFor=(id,types)=>types.map(t=>{const m=GD.moveOf(id,t);return {type:t,basic:m[0],special:m[1]};});
   const megaData=(p,f)=>p?{id:p.id,form:f,name:p.name,types:p.types,stone:p.stone,moves:movesFor(p.base,p.types),
     portrait:typeof p.por==='string'&&p.por.startsWith('data:image/png;base64,')?p.por:null,...statData(p,p.b)}:null;
-  const heldFormsFor=s=>Object.entries(self.FORMS?.[s.id]||{}).flatMap(([key,f])=>{const k=core.CFG.items.findIndex(it=>it.k===key);if(k<0)return [];const item=core.CFG.items[k],h=core.heldFx({k,r:item.r},s.id);if(!h)return [];const types=h.ty||s.types;return [{item:k,name:h.st?s.name+' (Origin Forme)':s.name+' ('+item.n+')',id:f.id,types,portrait:f.por,requiredItem:item.n,specialType:h.mty||null,...statData({...s,...h.st},s.base),moves:movesFor(s.id,types)}];});
+  const heldFormsFor=s=>Object.entries(self.FORMS?.[s.id]||{}).flatMap(([key,f])=>{if(Object.values(core.FORM_PICK?.[s.id]||{}).some(f=>f.it===key))return [];const k=core.CFG.items.findIndex(it=>it.k===key);if(k<0)return [];const item=core.CFG.items[k],h=core.heldFx({k,r:item.r},s.id);if(!h)return [];const types=h.ty||s.types;return [{item:k,name:h.st?s.name+' (Origin Forme)':s.name+' ('+item.n+')',id:f.id,types,portrait:f.por,requiredItem:item.n,specialType:h.mty||null,...statData({...s,...h.st},s.base),moves:movesFor(s.id,types)}];});
   const species = [...Object.values(GD.SPECIES), ...(self.OVMY||[]).filter(id=>GD.SPECIES[id]&&!Object.prototype.propertyIsEnumerable.call(GD.SPECIES,id)).map(id=>GD.SPECIES[id])].map(s => ({
     id:s.id,name:s.name,types:s.types,rarity:s.myth?'Mythic':GD.RAR[s.rar].n,rarityColor:s.myth?'#e5baff':GD.RAR[s.rar].c,portrait:self.OVPOR?.[s.id]||null,
     role:GD.ROLES[s.role].n,roleDescription:GD.ROLES[s.role].d,ranged:!!GD.ROLES[s.role].ranged,ability:s.abN,abilityKey:s.ab,
@@ -35,6 +35,7 @@ function bootstrap() {
     mega:[GD.MEGA_SP[s.id]?.name, GD.MEGA_SP2[s.id]?.name].filter(Boolean),
     megaForms:[megaData(GD.MEGA_SP[s.id],1),megaData(GD.MEGA_SP2[s.id],2)].filter(Boolean),
     heldForms:heldFormsFor(s),
+    pickedForms:Object.keys(core.FORM_PICK?.[s.id]||{}).map(key=>runtime.picked(s.id,key)).filter(Boolean),
     previous:GD.PRE[s.id]||null,evolutions:(GD.EVO[s.id]||[]).map(e=>({to:e.to,lv:e.lv||null,how:e.how||null})),
     moves:movesFor(s.id,s.types),
     levels:core.CFG.items.map((item,k)=>core.itemLv({k,r:item.r},s.id)),
@@ -53,15 +54,16 @@ function dexPreview(q) {
  if(!sp)throw Error('Species unavailable.');
  const integer=(v,a,b)=>Math.max(a,Math.min(b,Math.trunc(Number(v)||a)));
  const lv=integer(q.lv,1,50),abLv=integer(q.ability,1,3),mode=modes.find(m=>m.id===q.mode)||modes[0];
- const k=q.item===''?-1:Number(q.item),def=core.CFG.items[k],it=def?{k,r:def.r}:null,hb=core.heldFx(it,q.id),bonus=core.itemLv(it,q.id);
+ const k=q.item===''?-1:Number(q.item),def=core.CFG.items[k],it=def?{k,r:def.r}:null,picked=runtime.picked(q.id,q.pickedForm),initialHb=runtime.buildHeld(it,q.id,picked?.key),bonus=core.itemLv(it,q.id);
  const effective=!mode.cap?lv+bonus:mode.kind==='arena'?Math.min(lv,mode.cap)+bonus:Math.min(lv+bonus,mode.cap);
  const innate=GD.innateOf(q.id),used=new Set([innate]),sk=[{k:innate,lv:abLv,innate:true}];
  for(const t of (q.tms||[]).slice(0,lv>=12?2:1)){if(!GD.learnOf(q.id).includes(t.k)||used.has(t.k))continue;used.add(t.k);sk.push({k:t.k,lv:integer(t.lv,1,3)});}
  const mega=q.form===2&&GD.MEGA_SP2[q.id]?2:q.form===1&&GD.MEGA_SP[q.id]?true:false;
  const t=Object.hasOwn(GD.TACTICS,q.tactic)?q.tactic:'equilibrado',ot=Object.hasOwn(GD.TACTICS,q.opponentTactic)?q.opponentTactic:'equilibrado';
- const mon={id:q.id,lv:effective,abLv,sk,mega,hb},game=new VE.Battle(null,{sim:true,meter:true,duel:true,seed:1,names:['Preview','Opponent'],teams:[[mon],[{id:q.id,lv:1,abLv:1}]],plans:[{tactic:t,swap:'ordem'},{tactic:ot,swap:'ordem'}]});
+ const mon={id:q.id,lv:effective,abLv,sk,mega,hb:initialHb,hbM:core.heldMega(it,q.id,mega)},game=new VE.Battle(null,{sim:true,meter:true,duel:true,seed:1,names:['Preview','Opponent'],teams:[[mon],[{id:q.id,lv:1,abLv:1}]],plans:[{tactic:t,swap:'ordem'},{tactic:ot,swap:'ordem'}]});
  const u=game.sides[0].team[0];game.sides[0].active=u;u.state='idle';u.fury=u.ab==='grito'?1+[.10,.14,.18][abLv-1]:1;
  if(mega)game.megaEvo(0);
+ const hb=u.hb,activeItem=core.heldFx(it,q.id,mega);
  u.hp=Math.max(1,Math.round(u.max*integer(q.hpPct,1,100)/100));
  if(hb?.wp&&q.weaknessPolicy)u.wpMul=hb.wp;
  const skill=k=>game.skl(u,k),cooldown=(1.7-u.spd*.008)*(u.ranged?1.5:1),speedMul=(1+(u.ab==='troca'?[.12,.18,.24][abLv-1]:0)+[0,.15,.22,.3][skill('ag')])*(hb?.spd||1);
@@ -72,13 +74,13 @@ function dexPreview(q) {
  const specialPower=Math.round(basicPower*2.1/10)*10;
  const animation=timingFor(q.id,u.ranged);
  const tags=it&&!q.rankFast?core.heldTags(it):[];
- return {effective,bonus,mode:mode.name,form:mega?u.sp.name:sp.name,types:u.types,specialType:hb?.mty||null,
+ return {effective,bonus,mode:mode.name,form:mega?u.sp.name:picked?.name||sp.name,types:u.types,specialType:hb?.mty||null,
    hp:u.max,currentHP:u.hp,atk:u.atk,def:u.def,spd:u.spd,attack:game.atkOf(u),defense:game.defOf(u),megaMultiplier:u.megaMul||1,
    damageTaken:(hb?.taken||1)*(u.ab==='pele'?1-[.10,.15,.20][abLv-1]:1),rangedDamageTaken:hb?.vsR||1,ranged:u.ranged,abilityKey:u.ab,abilityRank:abLv,
    firstHitAttack:game.atkOf(u)*(u.ab==='mira'?1+[.4,.55,.7][abLv-1]:1),
    cooldown,cooldownAdjusted:cooldown/speedMul,recovery:meleeRecovery(u.ranged,hb?.spd),speedMul,crit:Math.min(1,crit),critMultiplier:u.ab==='certeiro'?1.8:1.5,dodge:Math.min(1,dodge),specialDodge:Math.min(1,dodge/2),
    synergy,basicPower,specialPower,specialMultiplier:1.3*2.1*(u.ab==='explosao'?1+[.2,.35,.5][abLv-1]:1)*(1+[0,.2,.3,.4][skill('gi')]),
-   item:it?def.n:null,tags,heldActive:!!hb,held:hb||null,skills:sk,read:game.read[0],ability:sp.abN,
+   item:it?def.n:null,tags,heldActive:!!activeItem,held:hb||null,skills:sk,read:game.read[0],ability:sp.abN,
    animation};
 }
 
@@ -121,8 +123,8 @@ function rankOne(q,sp,form,item,tms,baseline=null){
  const taken=v.damageTaken*(q.attackerRange==='ranged'?v.rangedDamageTaken:1),dodge=q.incomingKind==='special'?v.specialDodge:v.dodge;
  const bulk=v.currentHP*(120+v.defense)/120/Math.max(.0001,taken*incoming),evadeBulk=bulk/Math.max(.0001,1-dodge);
  const forced=item!==''&&Object.entries(self.FORMS?.[sp.id]||{}).some(([key])=>key===def?.k);
- const key=form?sp.id+':'+form:forced&&v.heldActive?sp.id+':held:'+item:sp.id+':0';
- return {key,id:sp.id,form,name:v.form,types:v.types,ranged:v.ranged,ability:sp.abN,innate:GD.innateOf(sp.id),rarity:GD.RAR[sp.rar].n,effective:v.effective,bonus:v.bonus,hp:v.hp,currentHP:v.currentHP,atk:v.attack,def:v.defense,spd:v.spd,cooldown:v.cooldownAdjusted,expectedCooldown,bulk,evadeBulk,crit:v.crit*100,dodge:dodge*100,firstHit:v.firstHitAttack,basicMultiplier:(v.held?.basic||1)*Math.max(1,...v.types.map(t=>v.held?.tdm?.[t]||1)),combat:{held:v.held||{},ability:v.abilityKey,rank:v.abilityRank,skills:v.skills,critMultiplier:v.critMultiplier,basicPower:v.basicPower,specialPower:v.specialPower,specialMultiplier:v.specialMultiplier,specialType:v.specialType,firstHit:v.firstHitAttack,damageTaken:v.damageTaken,rangedDamageTaken:v.rangedDamageTaken,specialDodge:v.specialDodge,recovery:v.recovery,animation:v.animation},active:v.heldActive,protect:v.skills.find(t=>t.k==='pr')?.lv||0,recover:v.skills.find(t=>t.k==='rc')?.lv||0,balloon:!!(v.held?.ball&&q.incoming==='terra'),build:{item,tms,form}};
+ const key=q.pickedForm&&runtime.picked(sp.id,q.pickedForm)?sp.id+':picked:'+q.pickedForm:form?sp.id+':'+form:forced&&v.heldActive?sp.id+':held:'+item:sp.id+':0';
+ return {key,id:sp.id,form,name:v.form,types:v.types,ranged:v.ranged,ability:sp.abN,innate:GD.innateOf(sp.id),rarity:GD.RAR[sp.rar].n,effective:v.effective,bonus:v.bonus,hp:v.hp,currentHP:v.currentHP,atk:v.attack,def:v.defense,spd:v.spd,cooldown:v.cooldownAdjusted,expectedCooldown,bulk,evadeBulk,crit:v.crit*100,dodge:dodge*100,firstHit:v.firstHitAttack,basicMultiplier:(v.held?.basic||1)*Math.max(1,...v.types.map(t=>v.held?.tdm?.[t]||1)),combat:{held:v.held||{},ability:v.abilityKey,rank:v.abilityRank,skills:v.skills,critMultiplier:v.critMultiplier,basicPower:v.basicPower,specialPower:v.specialPower,specialMultiplier:v.specialMultiplier,specialType:v.specialType,firstHit:v.firstHitAttack,damageTaken:v.damageTaken,rangedDamageTaken:v.rangedDamageTaken,specialDodge:v.specialDodge,recovery:v.recovery,animation:v.animation},active:v.heldActive,protect:v.skills.find(t=>t.k==='pr')?.lv||0,recover:v.skills.find(t=>t.k==='rc')?.lv||0,balloon:!!(v.held?.ball&&q.incoming==='terra'),build:{item,tms,form,pickedForm:q.pickedForm||''}};
 }
 function rankItemChoices(q,sp){
  const {core}=runtime,indices=q.item==='auto'?['',...core.CFG.items.map((_,i)=>String(i))]:[q.item??''];
@@ -152,7 +154,7 @@ function dexRank(q) {
   const items=rankItemChoices(q,sp);if(!items.length){skipped.inactive++;continue;}
   const forms=[0,...(GD.MEGA_SP[sp.id]?[1]:[]),...(GD.MEGA_SP2[sp.id]?[2]:[])].filter(f=>q.forms==='mega'?f>0:q.forms==='all'?true:f===0);
   let best=null;
-  for(const form of forms)for(const item of items)for(const tms of variants){const row=rankOne(q,sp,form,item,tms);evaluated++;if(better(row,best))best=row;}
+  for(const form of forms)for(const pickedForm of form?['']:['',...Object.keys(runtime.core.FORM_PICK?.[sp.id]||{})])for(const item of items)for(const tms of variants){const row=rankOne({...q,pickedForm},sp,form,item,tms);evaluated++;if(better(row,best))best=row;}
   if(best)candidates.push(best);
  }
  return {rows:candidates,skipped,evaluated,metric};
@@ -166,7 +168,7 @@ function counterTargets(q,mode){
   const sp=GD.SPECIES[m.id],lv=Math.max(1,Math.min(50,Math.trunc(Number(m.lv)||1))),ability=Math.max(1,Math.min(3,Math.trunc(Number(m.ability)||1))),item=m.item!=null&&m.item!==''&&runtime.core.CFG.items[Number(m.item)]?String(m.item):'';
   const form=!mega?(Number(m.mega)===2&&GD.MEGA_SP2[m.id]?2:Number(m.mega)===1&&GD.MEGA_SP[m.id]?1:0):0;if(form)mega=true;
   const used=new Set([GD.innateOf(m.id)]),tms=[0,1].map(i=>{const t=m.tms?.[i];if(!t?.k||i===1&&lv<12||used.has(t.k)||!GD.learnOf(m.id).includes(t.k))return {k:'',lv:1};used.add(t.k);return {k:t.k,lv:Math.max(1,Math.min(3,Math.trunc(Number(t.lv)||1)))};});
-  const v=rankOne({lv,ability,mode:mode.id,tactic:q.opponentTactic||'equilibrado',opponentTactic:q.tactic||'equilibrado',hpPct:100,synergy:1},sp,form,item,tms);
+  const v=rankOne({lv,ability,pickedForm:m.pickedForm,mode:mode.id,tactic:q.opponentTactic||'equilibrado',opponentTactic:q.tactic||'equilibrado',hpPct:100,synergy:1},sp,form,item,tms);
   rows.push({...v,slot,itemName:item===''?'None':runtime.core.CFG.items[Number(item)].n,tmNames:tms.filter(t=>t.k).map(t=>(skills[t.k]||t.k)+' '+['I','II','III'][t.lv-1])});
  }
  for(const r of rows)r.teamBoost=1+([0,0,0,.05,.08,.12,.15][rows.filter(x=>x.types.includes(r.types[0])).length]||0);
@@ -381,9 +383,9 @@ function teamRate(q){
   const seen=new Set([GD.innateOf(m.id)]),tms=[0,1].map(i=>{const t=m.tms?.[i];if(!t?.k)return {k:'',lv:1};if((i===1&&lv<12)||seen.has(t.k)||!GD.learnOf(m.id).includes(t.k)){if(report)issue('high',sp.name+' has an unavailable TM','Slot '+(i+1)+' cannot use '+(skills[t.k]||t.k)+' at this level or duplicates its innate/other TM.',slot);return {k:'',lv:1};}seen.add(t.k);return {k:t.k,lv:integer(t.lv,1,3)};});
   if(report&&m.item!==''&&m.item!=null&&!core.CFG.items[Number(m.item)])issue('high',sp.name+' has an unknown item','Select a valid held item.',slot);
   if(report&&Number(m.mega)>0&&!form)issue('high',sp.name+' has an unavailable Mega','Select an available Mega form or disable it.',slot);
-  return {id:m.id,lv,ability,item,tms,mega:form};
+  return {id:m.id,lv,ability,item,tms,mega:form,pickedForm:runtime.picked(m.id,m.pickedForm)?.key||''};
  }
- const cfg=(m,form,tac=tactic,ot=opponentTactic)=>({id:m.id,lv:m.lv,ability:m.ability,item:m.item,form,mode:mode.id,tactic:tac,opponentTactic:ot,hpPct:100,synergy:1,incoming:'',attackerRange:'melee',incomingKind:'basic',weaknessPolicy:false});
+ const cfg=(m,form,tac=tactic,ot=opponentTactic)=>({id:m.id,lv:m.lv,ability:m.ability,item:m.item,form,pickedForm:m.pickedForm,mode:mode.id,tactic:tac,opponentTactic:ot,hpPct:100,synergy:1,incoming:'',attackerRange:'melee',incomingKind:'basic',weaknessPolicy:false});
  function projection(m,slot,form,tac=tactic,ot=opponentTactic){
   const sp=GD.SPECIES[m.id],v=rankOne(cfg(m,form,tac,ot),sp,form,m.item,m.tms);
   const combat=v.combat,h= combat.held||{},cycle=Math.max(.1,v.expectedCooldown, (combat.animation?.available?combat.animation.seconds:.5)+(combat.recovery||0));
@@ -436,7 +438,7 @@ function teamRate(q){
  const refs=new Map();
  function reference(r){
   const m=r.configured,key=[GD.SPECIES[r.id].rar,m.lv,m.ability].join(':');if(refs.has(key))return refs.get(key);
-  const list=all.filter(p=>p.rar===GD.SPECIES[r.id].rar).map(p=>projection({...m,id:p.id,item:'',tms:[{k:'',lv:1},{k:'',lv:1}],mega:0},-1,0));
+  const list=all.filter(p=>p.rar===GD.SPECIES[r.id].rar).map(p=>projection({...m,id:p.id,item:'',tms:[{k:'',lv:1},{k:'',lv:1}],mega:0,pickedForm:''},-1,0));
   const median=k=>{const a=list.map(x=>x[k]).sort((a,b)=>a-b);return a[Math.floor(a.length/2)]||1;},ref={pressure:median('pressure'),bulk:median('bulk'),count:list.length};refs.set(key,ref);return ref;
  }
  const blendScore=(a,b)=>clamp(50+35*Math.log2(Math.max(.01,a/b)),0,100);

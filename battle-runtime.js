@@ -26,7 +26,20 @@ function createBattleRuntime({GD, VE, EconCore}) {
       sk.push({k:tm.k,lv:limit(tm.lv,1,3)});
     }
     const mega=Number(m.mega)===2 && GD.MEGA_SP2[id] ? 2 : Number(m.mega)===1 && GD.MEGA_SP[id] ? true : false;
-    return {id,lv,abLv,sk,mega,hb:core.heldFx(item,id)};
+    const hb=buildHeld(item,id,m.pickedForm);
+    return {id,lv,abLv,sk,mega,hb,hbM:core.heldMega(item,id,mega)};
+  }
+
+  function buildHeld(item,id,pickedForm) {
+    const hb=core.heldFx(item,id);
+    return typeof core.formFx==='function' && Object.hasOwn(core.FORM_PICK?.[id]||{},pickedForm) ? core.formFx(hb,id,pickedForm) : hb;
+  }
+  function picked(id,key) {
+    const forms=core.FORM_PICK?.[id];
+    if (!forms || !Object.hasOwn(forms,key)) return null;
+    const f=forms[key], format=f.n.charAt(0)+f.n.slice(1).toLowerCase();
+    const a=globalThis.FORMS?.[id]?.[f.it];
+    return {key,label:format,name:GD.SPECIES[id].name+' ('+format+' Forme)',id:a?.id,portrait:a?.por,stats:f.st,perk:f.fx};
   }
 
   function build(config, seed, {canvas = null, onEvent} = {}) {
@@ -173,7 +186,8 @@ function createBattleRuntime({GD, VE, EconCore}) {
     game.step(auto(game,0,automatic[0],orders[0]),auto(game,1,automatic[1],orders[1]));
   }
   function view(mon) {
-    return mon ? {id:mon.id,portrait:mon.sp.por,types:mon.types,name:mon.sp.name,lv:mon.lv,hp:Math.max(0,mon.hp),max:mon.max,slot:mon.slot,isMega:!!mon.isMega,ko:!!mon.ko,state:mon.state} : null;
+    const f=mon&&picked(mon.id,mon.hb?.fm);
+    return mon ? {id:mon.id,portrait:f?.portrait||mon.sp.por,types:mon.types,name:f?.name||mon.sp.name,lv:mon.lv,hp:Math.max(0,mon.hp),max:mon.max,slot:mon.slot,isMega:!!mon.isMega,ko:!!mon.ko,state:mon.state} : null;
   }
   function snapshot(game, entries) {
     return {type:'state',tick:game.tick,over:game.over,winner:game.winner,
@@ -190,7 +204,7 @@ function createBattleRuntime({GD, VE, EconCore}) {
     for (const slot of config.teams.flat().filter(Boolean)) {
       ids.add(slot.id);
       const held = equip(slot, getMode(config.mode)).hb;
-      const form = globalThis.FORMS?.[slot.id]?.[held?.k]?.id;
+      const form = globalThis.FORMS?.[slot.id]?.[held?.fk||held?.k]?.id;
       const mega = slot.mega && GD.megaOf(slot.id,Number(slot.mega))?.sid;
       if (form) ids.add(form);
       if (mega) ids.add(mega);
@@ -198,7 +212,7 @@ function createBattleRuntime({GD, VE, EconCore}) {
     return [...ids];
   }
 
-  return {core,modes,build,apply,snapshot,spriteIds};
+  return {core,modes,build,apply,snapshot,spriteIds,buildHeld,picked};
 }
 
 globalThis.createBattleRuntime = createBattleRuntime;

@@ -1,5 +1,5 @@
 import {mountTierMaker} from './tier-maker.mjs?v=4';
-import {mountDex} from './clashdex.js?v=20261216-live';
+import {mountDex} from './clashdex.js?v=20261216-forms';
 const $ = id => document.getElementById(id);
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const presets = [
@@ -9,7 +9,7 @@ const presets = [
 const tactic = [['equilibrado','Balanced'],['agressivo','Aggressive'],['defensivo','Defensive']];
 const sides = ['a','b'];
 const title = side => 'Team '+sides[side].toUpperCase();
-const member = id => ({id,lv:50,ability:1,item:'',mega:0,tms:[{k:'',lv:1},{k:'',lv:1}]});
+const member = id => ({id,lv:50,ability:1,item:'',mega:0,pickedForm:'',tms:[{k:'',lv:1},{k:'',lv:1}]});
 const integer = (value,min,max) => Math.min(max,Math.max(min,Number.isFinite(Number(value))?Math.trunc(Number(value)):min));
 const initial = () => ({teams:presets.map(x=>x.map(member)),tactics:['equilibrado','equilibrado'],mode:'sandbox',seed:498271,automatic:[true,true],fullAI:[true,true],autoBattleVersion:2});
 let config = initial();
@@ -89,6 +89,7 @@ function restore() {
     option.ability=integer(x.ability,1,3);
     option.item=x.item!=='' && items[String(x.item)] ? String(x.item) : '';
     option.mega=integer(x.mega,0,species[x.id].mega.length);
+    option.pickedForm=species[x.id].pickedForms?.find(f=>f.key===x.pickedForm)?.key||'';
     option.tms=option.tms.map((_,n)=>({k:species[x.id].learn.includes(x.tms?.[n]?.k)?x.tms[n].k:'',lv:integer(x.tms?.[n]?.lv,1,3)}));
     return option;
   }):base);
@@ -151,11 +152,12 @@ function renderTeam(i) {
     const battleIndex=memberIndex++;
     const mon=current?.team?.[battleIndex];
     const active=current?.active?.slot===battleIndex;
-    const displayed=mon?.name || (slot.mega?s.mega[slot.mega-1]:s.name);
+    const picked=s.pickedForms?.find(f=>f.key===slot.pickedForm);
+    const displayed=mon?.name || (slot.mega?s.mega[slot.mega-1]:picked?.name||s.name);
     const details='Lv '+(mon?.lv ?? levelFor(slot))+(live?'':' · '+s.types.map(t=>catalog.types[t]).join('/')+(items[slot.item]?' · '+items[slot.item].name:''));
     const action=(running?'Switch to ':'Edit ')+s.name;
     const lead=!live&&battleIndex===0;
-    return '<div class="slot'+(lead?' lead-slot':'')+(active?' selected':'')+(mon?.ko?' knocked':'')+'"><button class="slot-main" '+(running?'data-swap="'+battleIndex+'"':'data-edit="'+index+'"')+disabled(running?!canSwapTo(current,battleIndex,aiControlled):bench||starting)+' aria-label="'+escape(action)+'" title="'+escape(action+' · '+details)+'"><img data-portrait="'+escape(s.id)+'" src="'+portrait(s.id,mon?.portrait)+'" alt=""><span class="slot-content"><strong>'+escape(displayed)+'</strong><small>'+escape(details)+'</small>'+(live?'<span class="mini" aria-hidden="true">'+healthFill(mon)+'</span>':'')+'</span></button>'
+    return '<div class="slot'+(lead?' lead-slot':'')+(active?' selected':'')+(mon?.ko?' knocked':'')+'"><button class="slot-main" '+(running?'data-swap="'+battleIndex+'"':'data-edit="'+index+'"')+disabled(running?!canSwapTo(current,battleIndex,aiControlled):bench||starting)+' aria-label="'+escape(action)+'" title="'+escape(action+' · '+details)+'"><img data-portrait="'+escape(s.id)+'" src="'+portrait(s.id,mon?.portrait||picked?.portrait)+'" alt=""><span class="slot-content"><strong>'+escape(displayed)+'</strong><small>'+escape(details)+'</small>'+(live?'<span class="mini" aria-hidden="true">'+healthFill(mon)+'</span>':'')+'</span></button>'
       +(locked?'':'<div class="slot-buttons"><button data-reorder="'+index+',-1" aria-label="Move '+escape(s.name)+' up"'+disabled(index===0)+'>↑</button><button data-reorder="'+index+',1" aria-label="Move '+escape(s.name)+' down"'+disabled(index===5)+'>↓</button></div>')+'</div>';
   }).join('');
   target.innerHTML='<div class="active-card">'+activeCard(i,current)+'</div><header class="team-head"><h2>'+title(i)+'</h2><select aria-label="'+title(i)+' tactic" data-tactic'+disabled(locked)+'>'+options(tactic,config.tactics[i])+'</select></header><div class="team-list" role="group" aria-label="'+title(i)+' lineup">'+list+'</div><div class="team-controls"><label><select data-auto aria-label="'+title(i)+' Special control"'+disabled(aiControlled||bench||starting)+'>'+options([['on',aiControlled?'Auto battle active':'Auto Special'],['off','Manual Special']],aiControlled||config.automatic[i]?'on':'off')+'</select></label><label class="auto-toggle" title="Smart AI chooses swaps, specials, Mega timing and replacements. Turn off to control this team manually; dodges are passive."><input type="checkbox" data-full-ai'+(config.fullAI[i]||isArenaOpponent?' checked':'')+disabled(locked||isArenaOpponent)+'> Auto battle</label></div>';
@@ -375,7 +377,7 @@ function handle(message) {
 }
 function connect() {
   workers?.terminate();
-  workers=new Worker('./battle-worker.js?v=20261216-live');
+  workers=new Worker('./battle-worker.js?v=20261216-forms');
   workers.onmessage=({data})=>handle(data);
   workers.onerror=()=>handle({type:catalog?'error':'load-error',message:'The battle worker stopped unexpectedly. Reload to reconnect.'});
 }
@@ -516,6 +518,10 @@ function editFields() {
   $('level').value=x.lv;$('ability').value=x.ability;$('item').value=x.item;
   $('species-info').textContent=s.types.map(t=>catalog.types[t]).join(' / ')+' · '+s.role+' · '+(s.ranged?'Ranged':'Melee')+' · '+s.ability+' · Innate '+catalog.skills[s.innate];
   optionList('mega',[[0,'No Mega'],...s.mega.map((label,j)=>[j+1,label])],x.mega);
+  const forms=s.pickedForms||[];
+  $('picked-form-label').hidden=!forms.length;
+  $('mega').closest('label').hidden=Boolean(forms.length);
+  optionList('picked-form',[['','Normal Forme'],...forms.map(f=>[f.key,f.label+' Forme'])],x.pickedForm);
   for(const [i,key] of ['one','two'].entries()){
     const choices=localSlots(x).filter(t=>!t || t!==x.tms[1-i].k).map(k=>[k,k?catalog.skills[k]:'No TM']);
     optionList('tm-'+key,choices,x.tms[i].k);$('tm-'+key+'-level').value=x.tms[i].lv;
@@ -530,7 +536,7 @@ $('species-find').onclick=()=>{const input=$('species-search'),show=input.hidden
 $('species-search').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('species').focus();}};
 $('species').onchange=()=>{
   if(!species[$('species').value])return;
-  Object.assign(edit.draft,{id:$('species').value,mega:0,tms:[{k:'',lv:1},{k:'',lv:1}]});$('species-search').value='';$('species-search').hidden=true;$('species-find').setAttribute('aria-expanded','false');$('species-find').textContent='Search';speciesList();editFields();
+  Object.assign(edit.draft,{id:$('species').value,mega:0,pickedForm:'',tms:[{k:'',lv:1},{k:'',lv:1}]});$('species-search').value='';$('species-search').hidden=true;$('species-find').setAttribute('aria-expanded','false');$('species-find').textContent='Search';speciesList();editFields();
 };
 function readLevel() {
   if($('level').value==='')return;
@@ -542,6 +548,7 @@ function readLevel() {
   $('effective').textContent='Effective battle level '+levelFor(x)+(locked?' · TM slot 2 unlocks at Lv 12':'');
 }
 $('level').oninput=readLevel;
+$('picked-form').onchange=()=>{edit.draft.pickedForm=$('picked-form').value;editFields();};
 for(const [key,id] of Object.entries({ability:'ability',item:'item',mega:'mega'}))$(id).onchange=()=>{edit.draft[key]=id==='item'?$(id).value:integer($(id).value,key==='mega'?0:1,key==='ability'?3:2);editFields();};
 for(const [i,key] of ['one','two'].entries()){
   $('tm-'+key).onchange=()=>{edit.draft.tms[i].k=$('tm-'+key).value;editFields();};
@@ -575,13 +582,13 @@ const clashDex=mountDex({
   if(!catalog||running||starting||bench)return 'Team editing is unavailable during a battle.';
   const team=config.teams[side];if(!team||!Number.isInteger(slot)||slot<0||slot>=6||!species[id])return 'Invalid team selection.';
   if(team.some((m,j)=>m?.id===id&&j!==slot))return 'This species is already on '+title(side)+'.';
-  const draft={...member(id),lv:integer(build.lv??50,1,50),ability:integer(build.ability??1,1,3),item:build.item!==''&&items[String(build.item)]?String(build.item):'',mega:integer(form,0,species[id].mega.length)};
+  const draft={...member(id),lv:integer(build.lv??50,1,50),ability:integer(build.ability??1,1,3),item:build.item!==''&&items[String(build.item)]?String(build.item):'',mega:integer(form,0,species[id].mega.length),pickedForm:species[id].pickedForms?.find(f=>f.key===build.pickedForm)?.key||''};
   const seen=new Set([species[id].innate]);draft.tms=draft.tms.map((v,i)=>{const t=build.tms?.[i];if((i===1&&draft.lv<12)||!t||!species[id].learn.includes(t.k)||seen.has(t.k))return v;seen.add(t.k);return {k:t.k,lv:integer(t.lv,1,3)};});team[slot]=draft;
   persist();clearBattle();return species[id].name+' added to '+title(side)+'.';
  }
 });
 $('dex-open').onclick=()=>clashDex.open();
-const releaseKey='clashlab-release-20261216-live';
+const releaseKey='clashlab-release-20261216-forms';
 const releaseNote=$('release-note');
 let releaseSeen=false;
 try{releaseSeen=localStorage.getItem(releaseKey)==='1';}catch{}

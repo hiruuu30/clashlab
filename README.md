@@ -28,7 +28,7 @@ ClashDex includes the engine's held-item form records (Arceus plates, Genesect D
 
 ## December 16, 2026 engine sync
 
-The arena and benchmark worker now request the same official browser engine directly from PokeClash League. This replaces the December 12 pin at runtime, without republishing a new engine copy. At release, the live bytes were SHA-256 `1bb82f956b62c38faf5109905639b7ea0bb9c9919a8e38caec70c79d64139818`. The official site can change these bytes in the future; engine parity does not imply parity with the live server, accounts, or special event UI. This release includes the Assault Vest/Rocky Helmet range handling and held-item form lookup fixes. The engine includes Winter Safari snowball logic; ClashLab does not expose the live event's snowball control.
+The arena and benchmark worker now request the same official browser engine directly from PokeClash League. This replaces the December 12 pin at runtime, without republishing a new engine copy. At release, the live bytes were SHA-256 `1bb82f956b62c38faf5109905639b7ea0bb9c9919a8e38caec70c79d64139818`. The official site can change these bytes in the future; engine parity does not imply parity with the live server, accounts, or special event UI. This release includes the Assault Vest/Rocky Helmet range handling and held-item form lookup fixes. The team editor and ClashDex expose Deoxys’s separately selectable Attack, Defense and Speed Formes and native held-item stacking. Animated battles and benchmarks also pass the upstream Mega-specific held effects. The engine includes Winter Safari snowball logic; ClashLab does not expose the live event's snowball control.
 
 ## December 12, 2026 engine refresh
 
