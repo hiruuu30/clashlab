@@ -1,4 +1,4 @@
-import './battle-runtime.js?v=20261212-sync2';
+import './battle-runtime.js?v=20261216-live';
 
 function createView() {
   const canvas = document.getElementById('arena');
@@ -56,7 +56,7 @@ function createView() {
 }
 
 try {
-  await import(new URL("./vendor/pokeclash/engine-20261212-a72eba51.js", location.href));
+  if (typeof window.VE?.Battle !== "function") throw Error("The live PokeClash engine did not load.");
   await Promise.allSettled([
     document.fonts.load('20px "Press Start 2P"'),
     document.fonts.load('16px "VT323"')

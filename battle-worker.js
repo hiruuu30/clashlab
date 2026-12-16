@@ -10,11 +10,11 @@ const loadedTimings = new Set();
 let batch;
 
 function bootstrap() {
-  importScripts(...scripts.map(script => upstream + script + '?clashlab=20261212'));
-  importScripts('./vendor/pokeclash/engine-20261212-a72eba51.js');
-  importScripts(upstream + 'fusion.js?clashlab=20261212', upstream + 'econ-core.js?clashlab=20261212');
+  importScripts(...scripts.map(script => upstream + script + '?clashlab=20261216'));
+  importScripts(upstream + 'engine.js?clashlab=20261216');
+  importScripts(upstream + 'fusion.js?clashlab=20261216', upstream + 'econ-core.js?clashlab=20261216');
   if (!self.GD?.SPECIES || typeof self.VE?.Battle !== 'function' || typeof self.EconCore !== 'function') throw Error('The upstream engine did not load.');
-  importScripts('./battle-runtime.js?v=20261212-sync2');
+  importScripts('./battle-runtime.js?v=20261216-live');
   runtime = createBattleRuntime(self);
   const {core,modes} = runtime;
   self.SPRITE_T = {};
@@ -495,7 +495,7 @@ function meleeRecovery(ranged,itemSpeed) {
 
 function timingFor(id,ranged,load=false){
  const anim=ranged?'Shoot':'Attack';
- if(load&&!loadedTimings.has(id)){try{importScripts(upstream + 'sp/' + encodeURIComponent(id) + '.js?clashlab=20261212');if(self.SPRITE_T[id])loadedTimings.add(id);}catch{}}
+ if(load&&!loadedTimings.has(id)){try{importScripts(upstream + 'sp/' + encodeURIComponent(id) + '.js?clashlab=20261216');if(self.SPRITE_T[id])loadedTimings.add(id);}catch{}}
  const t=self.SPRITE_T?.[id],a=t&&(t[anim]||t.Idle);
  if(!a||!Array.isArray(a.d)||!a.d.length)return {available:false,anim};
  const frames=a.d.reduce((sum,v)=>sum+v,0);
@@ -507,7 +507,7 @@ function benchmark(config, job) {
   for (const id of new Set(config.teams.flat().filter(Boolean).map(slot => slot.id))) {
     if (loadedTimings.has(id)) continue;
     try {
-      importScripts(upstream + 'sp/' + encodeURIComponent(id) + '.js?clashlab=20261212');
+      importScripts(upstream + 'sp/' + encodeURIComponent(id) + '.js?clashlab=20261216');
       loadedTimings.add(id);
     } catch {
       // The game engine supplies default timings when a sheet is unavailable.

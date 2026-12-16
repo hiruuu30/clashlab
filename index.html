@@ -25,12 +25,11 @@
     <div class="release-copy">
       <span class="release-tag">WHAT’S NEW</span>
       <h2 id="release-title">Battle engine updated</h2>
-      <p id="release-description">December 12 battle-engine changelog · Live sync</p>
+      <p id="release-description">December 16 battle-engine sync</p>
       <ul class="release-changes">
-        <li><strong>Metronome:</strong> A dodge, guard, or blocked hit resets the streak.</li>
-        <li><strong>Charge:</strong> The special meter fills faster, both over time and on basic hits.</li>
-        <li><strong>Melee timing rollback:</strong> The 0.5-second base step-back and original cooldown are back. Mega forms that switch to ranged still attack normally.</li>
-        <li><strong>Item fixes:</strong> Air Balloon no longer spends Quick Draw. Rocky Helmet can trigger on a knockout. Overkill no longer inflates healing or meter gain.</li>
+        <li><strong>Assault Vest and Rocky Helmet:</strong> Effects follow how the hit was launched, even if the attacker Mega Evolves before it lands.</li>
+        <li><strong>Held-item forms:</strong> The battle renderer uses the corrected form lookup.</li>
+        <li><strong>Live engine:</strong> Animated battles and benchmarks now load the official browser engine directly. The live Winter Safari snowball control is not part of the simulator.</li>
       </ul>
       <section class="release-previous" aria-labelledby="kyurem-release-title">
         <h3 id="kyurem-release-title">New in ClashDex</h3>
@@ -60,7 +59,7 @@
       <aside id="team-a" class="team team-a"></aside>
       <section class="match" aria-label="Battlefield">
         <div class="field">
-          <iframe id="arena-frame" title="Animated PokeClash League battlefield" src="./arena-view.html?v=20261212-sync2" tabindex="-1"></iframe>
+          <iframe id="arena-frame" title="Animated PokeClash League battlefield" src="./arena-view.html?v=20261216-live" tabindex="-1"></iframe>
           <output id="countdown" class="countdown" aria-label="Battle countdown" hidden></output>
           <div id="knockout" class="knockout" hidden aria-hidden="true"></div>
           <section id="battle-result" class="battle-result" aria-labelledby="battle-winner" hidden>
@@ -131,6 +130,6 @@
   <p class="coffee-note">Send SOL on Solana only. Verify the recipient before confirming in your wallet. No wallet connection is required by ClashLab.</p>
 </dialog>
 <script defer src="./support.js?v=20261208"></script>
-<script type="module" src="./app.js?v=20261212-sync2"></script>
+<script type="module" src="./app.js?v=20261216-live"></script>
 </body>
 </html>
