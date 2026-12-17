@@ -1,4 +1,4 @@
-import './battle-runtime.js?v=20261216-forms';
+import './battle-runtime.js?v=20261217-mythic';
 
 function createView() {
   const canvas = document.getElementById('arena');
