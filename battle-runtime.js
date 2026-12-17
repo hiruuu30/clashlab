@@ -86,8 +86,8 @@ function createBattleRuntime({GD, VE, EconCore}) {
     const mult=special?1.3*2.1*(1+ability(u,'explosao',[.2,.35,.5]))*(1+rank(g,u,'gi',[0,.2,.3,.4])):u.ranged?.9:1;
     let raw=atk*mult*power*1.25*120/(120+g.defOf(f))*e;
     raw*=(sh.tdm?.[ty]||1)*(e>1?sh.se||1:1)*(special?1:sh.basic||1)*(1+Math.min(sh.metMax||100,(sh.met||0)*(u.metN||0))/100);
-    raw*=(th.taken||1)*(u.ranged?th.vsR||1:1)*(1-ability(f,'pele',[.10,.15,.20]))*g.tyTeam(u);
-    let dodge=(g.plans[f.side].tactic==='defensivo'?.08:0)+ability(f,'esquiva',[.12,.17,.22])+rank(g,f,'dt',[0,.05,.08,.12])+(th.eva||0)/100;
+    raw*=(th.taken||1)*(u.ranged?th.vsR||1:1)*(1-(u.ab==='fusao'?0:ability(f,'pele',[.10,.15,.20])))*g.tyTeam(u);
+    let dodge=(g.plans[f.side].tactic==='defensivo'?.08:0)+(u.ab==='fusao'?0:ability(f,'esquiva',[.12,.17,.22]))+rank(g,f,'dt',[0,.05,.08,.12])+(th.eva||0)/100;
     if(special)dodge*=.5;
     if(sh.acc)dodge=Math.max(0,1-(1-dodge)*sh.acc);
     const crit=clamp(.06+ability(u,'certeiro',[.12,.18,.24])+rank(g,u,'fe',[0,.06,.10,.15])+(sh.crit||0)/100,0,1);
@@ -97,7 +97,7 @@ function createBattleRuntime({GD, VE, EconCore}) {
   function dps(g,u,f) {
     const hit=hitEstimate(g,u,f);
     const h=u.hb||{};
-    const speed=(1+ability(u,'troca',[.12,.18,.24])+rank(g,u,'ag',[0,.15,.22,.3]))*(h.spd||1);
+    const speed=(1+ability(u,'troca',[.12,.18,.24])+rank(g,u,'ag',[0,.15,.22,.3]))*(h.spd||1)*(u.para?(GD.MYTHIC?.para||1):1);
     const cd=Math.max(.35,(1.7-u.spd*.008)*(u.ranged?1.5:1)/Math.max(.2,speed));
     return hit.mean/Math.max(u.ranged?.85:1.05,cd+(u.ranged?.22:.65));
   }

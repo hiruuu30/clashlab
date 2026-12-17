@@ -1,5 +1,5 @@
 import {mountTierMaker} from './tier-maker.mjs?v=4';
-import {mountDex} from './clashdex.js?v=20261216-forms';
+import {mountDex} from './clashdex.js?v=20261217-mythic';
 const $ = id => document.getElementById(id);
 const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const presets = [
@@ -377,7 +377,7 @@ function handle(message) {
 }
 function connect() {
   workers?.terminate();
-  workers=new Worker('./battle-worker.js?v=20261216-forms');
+  workers=new Worker('./battle-worker.js?v=20261217-mythic');
   workers.onmessage=({data})=>handle(data);
   workers.onerror=()=>handle({type:catalog?'error':'load-error',message:'The battle worker stopped unexpectedly. Reload to reconnect.'});
 }
@@ -588,7 +588,7 @@ const clashDex=mountDex({
  }
 });
 $('dex-open').onclick=()=>clashDex.open();
-const releaseKey='clashlab-release-20261216-forms';
+const releaseKey='clashlab-release-20261217-mythic';
 const releaseNote=$('release-note');
 let releaseSeen=false;
 try{releaseSeen=localStorage.getItem(releaseKey)==='1';}catch{}
@@ -657,10 +657,11 @@ logExport.onclick=()=>{if(!events.length)return;const url=URL.createObjectURL(ne
 /* Type multipliers supplied by the live PokeClash engine. */
 let refTypes=[];
 const typeNames=p=>p.types.map(String);
+const attackNames=p=>p.offenseType?[...typeNames(p),p.offenseType]:typeNames(p);
 const supported=p=>p&&typeNames(p).length>0&&typeNames(p).every(t=>Object.hasOwn(catalog.typeMatrix||{},t));
 function effectiveness(a,targets){return targets.reduce((v,t)=>v*catalog.typeMatrix[a][t],1);}
-function offense(p,op){return Math.max(...typeNames(p).map(t=>effectiveness(t,typeNames(op))));}
-function coverage(p){return refTypes.filter(t=>typeNames(p).some(a=>effectiveness(a,[t])>1)).length;}
+function offense(p,op){return Math.max(...attackNames(p).map(t=>effectiveness(t,typeNames(op))));}
+function coverage(p){return refTypes.filter(t=>attackNames(p).some(a=>effectiveness(a,[t])>1)).length;}
 function resistCount(p){return refTypes.filter(t=>effectiveness(t,typeNames(p))<1).length;}
 function threatCount(p){return refTypes.filter(t=>effectiveness(t,typeNames(p))>1).length;}
 const referenceNote='Uses PokeClash native battle type multipliers. Standard immunities deal ×0.25 per immune type. Held-item exceptions, stats and special move types are not included in this type-only score.';
@@ -692,7 +693,7 @@ $('team-inspect').onclick=()=>{
  if(!catalog)return;
  const d=openTool('Team analyzer','<label>Roster<select data-side><option value="0">Team A</option><option value="1">Team B</option></select></label><p class="hint">'+escape(referenceNote)+'</p><div data-results></div>');
  function draw(){const i=Number(d.querySelector('[data-side]').value), roster=config.teams[i].filter(Boolean).map(m=>species[m.id]),valid=roster.filter(supported);
- const stats=refTypes.map(t=>({t,weak:valid.filter(p=>effectiveness(t,typeNames(p))>1),resist:valid.filter(p=>effectiveness(t,typeNames(p))<1),hits:valid.filter(p=>typeNames(p).some(a=>effectiveness(a,[t])>1))})).sort((a,b)=>(b.weak.length-b.resist.length)-(a.weak.length-a.resist.length));
+ const stats=refTypes.map(t=>({t,weak:valid.filter(p=>effectiveness(t,typeNames(p))>1),resist:valid.filter(p=>effectiveness(t,typeNames(p))<1),hits:valid.filter(p=>attackNames(p).some(a=>effectiveness(a,[t])>1))})).sort((a,b)=>(b.weak.length-b.resist.length)-(a.weak.length-a.resist.length));
  d.querySelector('[data-results]').innerHTML='<div class="analysis-overview"><div><small>Team members</small><b>'+valid.length+'/'+roster.length+'</b></div><div><small>Coverage</small><b>'+stats.filter(t=>t.hits.length).length+'/'+refTypes.length+'</b></div></div><p class="analysis-uncovered">Uncovered: '+escape(stats.filter(t=>t.weak.length&&!t.resist.length).map(t=>catalog.types[t.t]).join(', ')||'None')+'</p><table class="analysis-type-table"><thead><tr><th>Type</th><th>Weak</th><th>Resist</th><th>Hit</th></tr></thead><tbody>'+stats.map(t=>'<tr><th scope="row"><details><summary>'+escape(catalog.types[t.t]||t.t)+'</summary><small>'+escape(t.weak.length?'Weak: '+t.weak.map(p=>p.name).join(', '):'No weak members')+'</small></details></th><td class="analysis-danger">'+t.weak.length+'</td><td class="analysis-good">'+t.resist.length+'</td><td>'+t.hits.length+'</td></tr>').join('')+'</tbody></table>';
  }d.addEventListener('change',draw);draw();};
 $('build-open').onclick=()=>{
