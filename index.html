@@ -3,127 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Build teams and test real-time PvP matchups with the PokeClash League battle engine.">
-<link rel="icon" href="./mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./style.css?v=20261212-release">
-<link rel="stylesheet" href="./support.css?v=20261208">
-<link rel="stylesheet" href="./tier-maker.css?v=4">
-<script defer src="https://pokeclashleague.xyz/ui.js"></script>
-<title>ClashLab · PokeClash League Battle Simulator</title>
+<meta name="description" content="ClashLab is temporarily paused for maintenance.">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=20261212-release">
+<link rel="stylesheet" href="/support.css?v=20261208">
+<title>ClashLab · Temporarily paused</title>
+<style>
+.maintenance { min-height:65vh; display:grid; place-items:center; padding:32px 0; }
+.maintenance-card { width:min(100%, 610px); padding:clamp(22px,5vw,40px); border:2px solid var(--line); background:var(--panel); box-shadow:0 12px 36px #0005; }
+.maintenance-label { color:var(--yellow); letter-spacing:.1em; margin:0 0 15px; }
+.maintenance-card h1 { font-size:clamp(16px,4.4vw,26px); line-height:1.65; margin:0 0 16px; }
+.maintenance-card p:not(.maintenance-label) { font-size:22px; max-width:37ch; line-height:1.3; color:var(--dim); margin:0; }
+</style>
 </head>
 <body>
 <header class="site-header"><div class="header-inner">
-  <a class="brand" href="./"><img src="./mark.svg" alt=""><span>Clash<span>Lab</span></span></a>
-  <nav class="header-actions" aria-label="Site links"><a class="official" href="https://pokeclashleague.xyz/wiki.html#arena" target="_blank" rel="noopener">Game rules</a><button type="button" class="coffee-trigger" id="coffee-open" aria-haspopup="dialog"><span aria-hidden="true">☕</span> Buy me a coffee</button></nav>
+  <a class="brand" href="/"><img src="/mark.svg" alt=""><span>Clash<span>Lab</span></span></a>
+  <nav class="header-actions" aria-label="Support"><button type="button" class="coffee-trigger" id="coffee-open" aria-haspopup="dialog"><span aria-hidden="true">☕</span> Buy me a coffee</button></nav>
 </div></header>
 <main>
-  <div class="intro">
-    <div><h1>Battle simulator</h1><p>Build your six, test matchups, and see what changes the fight.</p></div>
-    <div class="engine-status" id="engine-status" role="status"><span></span> Loading battle engine</div>
-  </div>
-  <dialog id="release-note" class="release-note" aria-labelledby="release-title" aria-describedby="release-description kyurem-description">
-    <div class="release-copy">
-      <span class="release-tag">WHAT’S NEW</span>
-      <h2 id="release-title">Battle engine updated</h2>
-      <p id="release-description">December 17 battle-engine sync</p>
-      <ul class="release-changes">
-        <li><strong>Mythic Kyurem:</strong> White adds Fire and Black adds Electric when attacking. Both still defend as Dragon/Ice.</li>
-        <li><strong>Overdrive and status:</strong> Both start their first appearance with half a special charge. Their Ice specials can burn or paralyze.</li>
-        <li><strong>ClashDex and team tools:</strong> Offensive coverage now includes the third attack type without changing defensive matchups.</li>
-        <li><strong>Live engine:</strong> Battles and benchmarks use the official browser engine. Live Winter Safari controls are not included.</li>
-      </ul>
-      <section class="release-previous" aria-labelledby="kyurem-release-title">
-        <h3 id="kyurem-release-title">New in ClashDex</h3>
-        <p id="kyurem-description">Black Kyurem and White Kyurem are now in ClashDex. Search by name, Dex number, ability, or TM.</p>
-      </section>
+  <section class="maintenance" aria-labelledby="maintenance-title">
+    <div class="maintenance-card">
+      <p class="maintenance-label">MAINTENANCE BREAK</p>
+      <h1 id="maintenance-title">ClashLab is temporarily paused</h1>
+      <p>We’re taking a short maintenance break to review the simulator and its data. Thanks for your patience.</p>
     </div>
-    <div class="release-actions">
-      <button type="button" class="primary" id="release-open-dex" disabled>Find Kyurem</button>
-      <button type="button" class="quiet" id="release-dismiss" aria-label="Dismiss update notice" autofocus>Got it</button>
-    </div>
-  </dialog>
-  <div id="load-error" class="notice" hidden><span id="load-message"></span> <button id="retry" class="secondary">Retry</button></div>
-  <div id="workspace" inert>
-    <section class="setup" aria-label="Match settings">
-      <label><span class="rules-label">Ruleset</span> <select id="rules" aria-label="Ruleset"></select></label>
-      <details class="advanced-settings"><summary aria-label="Advanced settings" title="Advanced settings"><span class="settings-label">Advanced settings</span><span class="settings-gear" aria-hidden="true">⚙</span></summary><div class="advanced-content"><div class="mobile-settings-head"><h2>Advanced settings</h2><button class="quiet" id="settings-done" type="button">Done</button></div>
-      <div class="control"><label for="seed">Battle seed</label><div class="seed-control"><input type="number" min="0" max="4294967295" step="1" id="seed" value="498271"><button id="random" class="icon-btn" title="Randomize seed" aria-label="Randomize seed">⟳</button></div></div>
-      <label>Benchmark runs <select id="benchmark-count"><option>10</option><option selected>50</option><option>100</option><option>250</option><option>500</option></select></label><button id="benchmark" class="secondary">Run benchmark</button>
-      </div></details><div class="actions"><button id="start" class="primary"><span aria-hidden="true">▶</span> Start battle</button></div>
-    </section>
-    <section class="lab" aria-label="Teams and battlefield">
-      <header class="match-head" id="match-head" tabindex="-1" aria-label="Battle scoreboard">
-        <div class="score team-a-score"><b>Team A</b><span class="markers" id="markers-a" aria-hidden="true"></span><span id="count-a"></span></div>
-        <div class="clock"><output id="clock" aria-label="Battle clock">0:00</output><p id="match-caption">Set your teams to begin</p></div>
-        <div class="score team-b-score"><span id="count-b"></span><span class="markers" id="markers-b" aria-hidden="true"></span><b>Team B</b></div>
-      </header>
-      <aside id="team-a" class="team team-a"></aside>
-      <section class="match" aria-label="Battlefield">
-        <div class="field">
-          <iframe id="arena-frame" title="Animated PokeClash League battlefield" src="./arena-view.html?v=20261217-mythic" tabindex="-1"></iframe>
-          <output id="countdown" class="countdown" aria-label="Battle countdown" hidden></output>
-          <div id="knockout" class="knockout" hidden aria-hidden="true"></div>
-          <section id="battle-result" class="battle-result" aria-labelledby="battle-winner" hidden>
-            <div class="result-card">
-              <h2 id="battle-winner" tabindex="-1"></h2>
-              <p id="battle-stats"></p>
-              <div class="result-actions">
-                <button class="primary" id="rematch">Rematch</button>
-                <button class="secondary" id="edit-teams">Edit teams</button>
-              </div>
-            </div>
-          </section>
-          <p id="arena-message" role="status">Loading the arena…</p>
-        </div>
-      </section>
-      <aside id="team-b" class="team team-b"></aside>
-      <div id="battle-actions" class="battle-actions" hidden></div>
-      <div class="match-tools">
-        <div class="transport">
-          <button class="secondary" id="pause" disabled>Pause</button><button class="secondary" id="step" disabled>Step 1s</button>
-          <label class="speed">Speed <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
-          <button class="secondary" id="finish" disabled>Finish</button>
-        </div>
-        <div class="result" id="result" aria-live="polite" hidden></div>
-      </div>
-      <section class="log-panel" aria-label="Battle log">
-        <div class="log-head"><h2><button type="button" id="log-toggle" aria-expanded="true" aria-controls="log">Battle log <span aria-hidden="true">▾</span></button></h2><label>Show <select id="log-filter"><option value="all">All events</option><option value="key">Key moments</option></select></label></div>
-        <div id="log" class="log" tabindex="0"><p class="empty-log">Start a battle to see how it plays out.</p></div>
-      </section>
-    </section>
-  </div>
-  <footer class="legal">Unofficial PokeClash League simulator · Local battles · <a href="https://pokeclashleague.xyz/" target="_blank" rel="noopener">PokeClash League</a> · <a href="https://github.com/PMDCollab/SpriteCollab" target="_blank" rel="noopener">SpriteCollab artists</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>) · <a href="https://pokeclashleague.xyz/#credits" target="_blank" rel="noopener">Game asset credits</a></footer>
+  </section>
+  <footer class="legal">Independent, unofficial PokeClash League fan tool</footer>
 </main>
-<dialog id="editor" aria-labelledby="editor-title"><form method="dialog" id="editor-form">
-  <header class="dialog-head"><div><h2 id="editor-title">Edit Pokémon</h2><p id="slot-label"></p></div><button value="cancel" formnovalidate autofocus class="icon-btn" aria-label="Close editor">×</button></header>
-  <div class="editor-fields">
-    <div class="editor-species">
-      <div class="editor-species-row"><label for="species">Pokémon</label><button class="quiet" type="button" id="species-find" aria-expanded="false" aria-controls="species-search">Search</button></div>
-      <input id="species-search" type="search" placeholder="Find Pokémon by name" autocomplete="off" aria-label="Search Pokémon by name" hidden>
-      <select id="species" aria-label="Matching Pokémon"></select>
-    </div>
-    <div class="editor-meta" id="species-info"></div>
-    <div class="form-grid editor-core">
-      <label>Level <input id="level" type="number" min="1" max="50" required></label>
-      <label>Ability rank <select id="ability"><option value="1">I</option><option value="2">II</option><option value="3">III</option></select></label>
-      <label>Held item <select id="item"></select></label>
-      <label>Mega form <select id="mega"></select></label>
-      <label id="picked-form-label" hidden>Battle form <select id="picked-form"></select></label>
-    </div>
-    <p id="effective" class="hint" role="status"></p>
-    <div class="form-grid editor-tms">
-      <label>TM 1 <select id="tm-one"></select></label><label>Rank <select id="tm-one-level"><option value="1">I</option><option value="2">II</option><option value="3">III</option></select></label>
-      <label>TM 2 <select id="tm-two"></select></label><label>Rank <select id="tm-two-level"><option value="1">I</option><option value="2">II</option><option value="3">III</option></select></label>
-    </div>
-    <details id="editor-equipment" class="editor-equipment" hidden><summary>Equipment effects</summary><div id="editor-effect-list"></div></details>
-  </div>
-  <footer class="dialog-actions"><button value="remove" formnovalidate id="remove" class="quiet">Remove</button><button value="save" class="primary">Save Pokémon</button></footer>
-</form></dialog>
 <dialog id="coffee-dialog" class="coffee-dialog" aria-labelledby="coffee-title">
   <div class="coffee-head"><span aria-hidden="true" class="coffee-icon">☕</span><div><h2 id="coffee-title">Buy me a coffee</h2><p>Support independent ClashLab development.</p></div><button type="button" class="icon-btn" id="coffee-close" aria-label="Close donation dialog">×</button></div>
   <p class="coffee-note">ClashLab stays free. Tips are completely optional and do not unlock any features.</p>
   <div class="coffee-network"><span>NETWORK</span><strong>Solana · SOL</strong></div>
-  <img class="coffee-qr" src="./support-qr.svg" width="164" height="164" alt="QR code for the displayed Solana wallet">
+  <img class="coffee-qr" src="/support-qr.svg" width="164" height="164" alt="QR code for the displayed Solana wallet">
   <label class="coffee-address-label" for="coffee-address">Public receiving address</label>
   <input id="coffee-address" type="text" readonly value="H9DssXuR2BXpGVPC4E7Mm52WKSS2d9J5DNxCJWfdJRws" spellcheck="false" autocomplete="off" aria-label="Solana receiving wallet address">
   <button class="primary coffee-copy" id="coffee-copy" type="button">Copy SOL address</button>
@@ -131,7 +43,6 @@
   <p id="coffee-status" class="coffee-note" role="status" aria-live="polite">Scan with a compatible wallet, copy the address, or choose an amount to open your wallet.</p>
   <p class="coffee-note">Send SOL on Solana only. Verify the recipient before confirming in your wallet. No wallet connection is required by ClashLab.</p>
 </dialog>
-<script defer src="./support.js?v=20261208"></script>
-<script type="module" src="./app.js?v=20261217-mythic"></script>
+<script defer src="/support.js?v=20261208"></script>
 </body>
 </html>
