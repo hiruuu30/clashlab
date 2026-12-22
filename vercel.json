@@ -18,11 +18,6 @@
   ],
   "redirects": [
     {
-      "source": "/arena-view.html",
-      "destination": "/",
-      "permanent": false
-    },
-    {
       "source": "/arena-view",
       "destination": "/",
       "permanent": false
